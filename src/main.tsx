@@ -1,5 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import { App } from './App'
+import { AuthProvider } from './auth/auth-context'
 import { shopConfig } from './config/shopConfig'
 import './index.css'
 
@@ -15,10 +18,10 @@ document.documentElement.style.setProperty('--color-text', shopConfig.colors.tex
 
 createRoot(rootElement).render(
   <StrictMode>
-    <main className="grid min-h-dvh place-items-center bg-[var(--color-surface)] px-6 text-[var(--color-text)]">
-      <p className="text-center text-xl font-semibold text-[var(--color-brand)]">
-        {shopConfig.name} — base lista
-      </p>
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </BrowserRouter>
   </StrictMode>,
 )

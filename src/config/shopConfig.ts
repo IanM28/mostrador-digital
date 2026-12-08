@@ -1,5 +1,10 @@
 export const shopConfig = {
+  shopId: 'c1e5b000-0000-4000-8000-000000000001',
   name: 'Pollería El Pibe',
+  roleLabels: {
+    dueno: 'Dueño',
+    mostrador: 'Mostrador',
+  },
   paymentMethodLabels: {
     efectivo: 'Efectivo',
     mercado_pago: 'Mercado Pago',
