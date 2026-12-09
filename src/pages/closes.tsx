@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { CashDaySummary } from '../components/cash-day-summary'
 import { CashMovementList } from '../components/cash-movement-list'
+import { DateNavigation } from '../components/date-navigation'
 import { calculateDailyClose } from '../domain/daily-close'
 import { formatCents, parsePesosToCents } from '../lib/money'
 import {
@@ -167,16 +168,13 @@ export function ClosesPage() {
       </header>
 
       <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
-        <label className="block max-w-xs">
-          <span className="text-sm font-bold text-stone-800">Fecha a revisar</span>
-          <input
-            className={inputClasses}
-            max={today}
-            onChange={(event) => setBusinessDate(event.target.value)}
-            type="date"
-            value={businessDate}
-          />
-        </label>
+        <DateNavigation
+          date={businessDate}
+          label="Fecha a revisar"
+          onDateChange={setBusinessDate}
+          period="hoy"
+          today={today}
+        />
       </section>
 
       {errorMessage ? (

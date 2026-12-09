@@ -3,6 +3,7 @@ import {
   type CashEntry,
   type CashSummary,
 } from '../domain/cash-day-summary'
+import type { DailyTotal } from '../domain/period-navigation'
 import type { Database } from './database.types'
 import { supabase } from './supabase'
 
@@ -16,6 +17,7 @@ interface LoadPeriodReportInput {
 
 export interface PeriodReport {
   entries: CashEntry[]
+  dailyTotals: Omit<DailyTotal, 'netCents'>[]
   summary: CashSummary
   totalEntries: number
 }
@@ -25,7 +27,7 @@ export async function loadPeriodReport({
   from,
   to,
 }: LoadPeriodReportInput): Promise<PeriodReport> {
-  const [entriesResult, summaryResult] = await Promise.all([
+  const [entriesResult, summaryResult, dailyTotalsResult] = await Promise.all([
     supabase
       .from('entries')
       .select(ENTRY_SELECT, { count: 'exact' })
@@ -35,6 +37,11 @@ export async function loadPeriodReport({
       .order('occurred_at', { ascending: false })
       .limit(MAX_VISIBLE_ENTRIES),
     supabase.rpc('period_summary', {
+      p_shop: shopId,
+      p_from: from,
+      p_to: to,
+    }),
+    supabase.rpc('daily_totals', {
       p_shop: shopId,
       p_from: from,
       p_to: to,
@@ -51,8 +58,18 @@ export async function loadPeriodReport({
     throw new Error('No pudimos calcular el resumen del período.')
   }
 
+  if (dailyTotalsResult.error) {
+    console.error('No se pudieron consultar los totales diarios.', dailyTotalsResult.error)
+    throw new Error('No pudimos calcular el detalle diario del período.')
+  }
+
   return {
     entries: entriesResult.data,
+    dailyTotals: dailyTotalsResult.data.map((total) => ({
+      businessDate: total.business_date,
+      salesCents: total.sales_cents,
+      expensesCents: total.expenses_cents,
+    })),
     summary: calculateCashSummaryFromRows(summaryResult.data),
     totalEntries: entriesResult.count ?? entriesResult.data.length,
   }

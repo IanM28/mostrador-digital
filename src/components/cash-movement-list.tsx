@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { shopConfig } from '../config/shopConfig'
 import type { CashEntry } from '../domain/cash-day-summary'
 import { formatCents } from '../lib/money'
@@ -23,6 +24,8 @@ export function CashMovementList({
   emptyDescription = 'Registrá la primera venta o egreso del día.',
   showDate = false,
 }: CashMovementListProps) {
+  const titleId = useId()
+
   async function handleVoid(entry: CashEntry) {
     if (!onVoid) return
 
@@ -36,9 +39,9 @@ export function CashMovementList({
   }
 
   return (
-    <section aria-labelledby="movements-title">
+    <section aria-labelledby={titleId}>
       <div>
-        <h2 className="text-xl font-bold tracking-tight" id="movements-title">
+        <h2 className="text-xl font-bold tracking-tight" id={titleId}>
           {title}
         </h2>
         <p className="mt-1 text-sm text-stone-600">{description}</p>

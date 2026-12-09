@@ -24,6 +24,7 @@ export const shopConfig = {
     { value: 'mes', label: 'Mes' },
     { value: 'anio', label: 'Año' },
   ],
+  calendarWeekdayLabels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
   paymentMethods: ['efectivo', 'mercado_pago', 'tarjeta'],
   expenseCategories: ['mercaderia', 'operativo'],
   colors: {

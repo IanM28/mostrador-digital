@@ -1,3 +1,5 @@
+import type { HistoryPeriod } from '../domain/period-navigation'
+
 export interface DateRange {
   from: string
   to: string
@@ -10,7 +12,7 @@ export interface GetPeriodRangeInput {
 }
 
 export type Period = 'hoy' | 'ayer' | 'semana' | 'mes' | 'anio' | 'rango'
-export type HistoryPeriod = Extract<Period, 'hoy' | 'semana' | 'mes' | 'anio'>
+export type { HistoryPeriod }
 
 interface GetAnchoredPeriodRangeInput {
   period: HistoryPeriod

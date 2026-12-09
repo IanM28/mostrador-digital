@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { shopConfig } from '../config/shopConfig'
 import type {
   CashDaySummary as CashDaySummaryData,
@@ -13,13 +14,14 @@ export function CashDaySummary({
   summary,
   title = 'Resumen de hoy',
 }: CashDaySummaryProps) {
+  const titleId = useId()
   const hasExpensesByCategory = shopConfig.expenseCategories.some(
     (category) => summary.expensesByCategory[category] > 0,
   )
 
   return (
-    <section aria-labelledby="summary-title">
-      <h2 className="text-xl font-bold tracking-tight" id="summary-title">
+    <section aria-labelledby={titleId}>
+      <h2 className="text-xl font-bold tracking-tight" id={titleId}>
         {title}
       </h2>
 
