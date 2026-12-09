@@ -6,6 +6,7 @@ export type PaymentMethod = Database['public']['Enums']['payment_method']
 
 export interface CashEntry {
   id: string
+  business_date: string
   kind: EntryKind
   amount_cents: number
   payment_method: PaymentMethod
@@ -22,7 +23,7 @@ interface AmountBreakdown {
   netCents: number
 }
 
-export interface CashDaySummary {
+export interface CashSummary {
   totalSalesCents: number
   totalExpensesCents: number
   netBalanceCents: number
@@ -30,7 +31,16 @@ export interface CashDaySummary {
   expensesByCategory: Record<ExpenseCategory, number>
 }
 
-export function calculateCashDaySummary(entries: CashEntry[]): CashDaySummary {
+export type CashDaySummary = CashSummary
+
+export interface PeriodSummaryRow {
+  kind: EntryKind
+  payment_method: PaymentMethod
+  category: ExpenseCategory | null
+  total_cents: number
+}
+
+export function calculateCashSummary(entries: CashEntry[]): CashSummary {
   const summary = createEmptySummary()
 
   for (const entry of entries) {
@@ -61,7 +71,61 @@ export function calculateCashDaySummary(entries: CashEntry[]): CashDaySummary {
   return summary
 }
 
-function createEmptySummary(): CashDaySummary {
+export function calculateCashDaySummary(entries: CashEntry[]): CashSummary {
+  return calculateCashSummary(entries)
+}
+
+export function calculateCashSummaryFromRows(
+  rows: PeriodSummaryRow[],
+): CashSummary {
+  const summary = createEmptySummary()
+
+  for (const row of rows) {
+    const paymentSummary = summary.byPaymentMethod[row.payment_method]
+
+    if (row.kind === 'venta') {
+      summary.totalSalesCents += row.total_cents
+      paymentSummary.salesCents += row.total_cents
+    }
+
+    if (row.kind === 'egreso') {
+      summary.totalExpensesCents += row.total_cents
+      paymentSummary.expensesCents += row.total_cents
+
+      if (row.category)
+        summary.expensesByCategory[row.category] += row.total_cents
+    }
+
+    paymentSummary.netCents =
+      paymentSummary.salesCents - paymentSummary.expensesCents
+  }
+
+  summary.netBalanceCents =
+    summary.totalSalesCents - summary.totalExpensesCents
+
+  return summary
+}
+
+export function summarizeEntriesByDate(
+  entries: CashEntry[],
+): Record<string, CashSummary> {
+  const entriesByDate = new Map<string, CashEntry[]>()
+
+  for (const entry of entries) {
+    const dateEntries = entriesByDate.get(entry.business_date) ?? []
+    dateEntries.push(entry)
+    entriesByDate.set(entry.business_date, dateEntries)
+  }
+
+  return Object.fromEntries(
+    [...entriesByDate.entries()].map(([businessDate, dateEntries]) => [
+      businessDate,
+      calculateCashSummary(dateEntries),
+    ]),
+  )
+}
+
+function createEmptySummary(): CashSummary {
   return {
     totalSalesCents: 0,
     totalExpensesCents: 0,

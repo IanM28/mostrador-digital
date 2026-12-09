@@ -4,18 +4,28 @@ import { formatCents } from '../lib/money'
 
 interface CashMovementListProps {
   entries: CashEntry[]
-  isClosed: boolean
-  voidingEntryId: string | null
-  onVoid: (entryId: string) => Promise<void>
+  isClosed?: boolean
+  voidingEntryId?: string | null
+  onVoid?: (entryId: string) => Promise<void>
+  title?: string
+  description?: string
+  emptyDescription?: string
+  showDate?: boolean
 }
 
 export function CashMovementList({
   entries,
-  isClosed,
-  voidingEntryId,
+  isClosed = false,
+  voidingEntryId = null,
   onVoid,
+  title = 'Movimientos de hoy',
+  description = 'Más recientes primero. Los anulados no se incluyen en el resumen.',
+  emptyDescription = 'Registrá la primera venta o egreso del día.',
+  showDate = false,
 }: CashMovementListProps) {
   async function handleVoid(entry: CashEntry) {
+    if (!onVoid) return
+
     const shouldVoid = window.confirm(
       `¿Anular ${shopConfig.entryKindLabels[entry.kind].toLowerCase()} de ${formatCents(entry.amount_cents)}? El movimiento seguirá visible.`,
     )
@@ -29,19 +39,15 @@ export function CashMovementList({
     <section aria-labelledby="movements-title">
       <div>
         <h2 className="text-xl font-bold tracking-tight" id="movements-title">
-          Movimientos de hoy
+          {title}
         </h2>
-        <p className="mt-1 text-sm text-stone-600">
-          Más recientes primero. Los anulados no se incluyen en el resumen.
-        </p>
+        <p className="mt-1 text-sm text-stone-600">{description}</p>
       </div>
 
       {entries.length === 0 ? (
         <div className="mt-4 rounded-3xl border border-dashed border-stone-300 bg-white px-5 py-10 text-center">
           <p className="font-bold text-stone-800">Todavía no hay movimientos.</p>
-          <p className="mt-1 text-sm text-stone-500">
-            Registrá la primera venta o egreso del día.
-          </p>
+          <p className="mt-1 text-sm text-stone-500">{emptyDescription}</p>
         </div>
       ) : (
         <ol className="mt-4 space-y-3">
@@ -66,7 +72,7 @@ export function CashMovementList({
                           {shopConfig.entryKindLabels[entry.kind]}
                         </p>
                         <span className="text-sm text-stone-500">
-                          {formatEntryTime(entry.occurred_at)}
+                          {formatEntryDateTime(entry.occurred_at, showDate)}
                         </span>
                       </div>
                       <p className="mt-1 text-sm font-medium">
@@ -116,7 +122,7 @@ export function CashMovementList({
                     </p>
                   ) : null}
 
-                  {!isVoided ? (
+                  {!isVoided && onVoid ? (
                     <div className="mt-4 flex justify-end border-t border-stone-200 pt-3">
                       <button
                         className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
@@ -142,8 +148,13 @@ export function CashMovementList({
   )
 }
 
-function formatEntryTime(occurredAt: string): string {
+function formatEntryDateTime(
+  occurredAt: string,
+  showDate: boolean,
+): string {
   return new Intl.DateTimeFormat('es-AR', {
+    day: showDate ? '2-digit' : undefined,
+    month: showDate ? '2-digit' : undefined,
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,

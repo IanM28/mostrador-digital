@@ -1,24 +1,26 @@
 import { shopConfig } from '../config/shopConfig'
 import type {
   CashDaySummary as CashDaySummaryData,
-  ExpenseCategory,
-  PaymentMethod,
 } from '../domain/cash-day-summary'
 import { formatCents } from '../lib/money'
 
 interface CashDaySummaryProps {
   summary: CashDaySummaryData
+  title?: string
 }
 
-export function CashDaySummary({ summary }: CashDaySummaryProps) {
-  const hasExpensesByCategory = expenseCategories.some(
+export function CashDaySummary({
+  summary,
+  title = 'Resumen de hoy',
+}: CashDaySummaryProps) {
+  const hasExpensesByCategory = shopConfig.expenseCategories.some(
     (category) => summary.expensesByCategory[category] > 0,
   )
 
   return (
     <section aria-labelledby="summary-title">
       <h2 className="text-xl font-bold tracking-tight" id="summary-title">
-        Resumen de hoy
+        {title}
       </h2>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -42,7 +44,7 @@ export function CashDaySummary({ summary }: CashDaySummaryProps) {
       <div className="mt-4 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <h3 className="font-bold">Por medio de pago</h3>
         <div className="mt-4 divide-y divide-stone-200">
-          {paymentMethods.map((method) => {
+          {shopConfig.paymentMethods.map((method) => {
             const amounts = summary.byPaymentMethod[method]
 
             return (
@@ -79,7 +81,7 @@ export function CashDaySummary({ summary }: CashDaySummaryProps) {
         <div className="mt-4 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
           <h3 className="font-bold">Egresos por categoría</h3>
           <dl className="mt-4 space-y-3">
-            {expenseCategories.map((category) => (
+            {shopConfig.expenseCategories.map((category) => (
               <div
                 className="flex items-center justify-between gap-4"
                 key={category}
@@ -98,7 +100,6 @@ export function CashDaySummary({ summary }: CashDaySummaryProps) {
     </section>
   )
 }
-
 interface SummaryMetricProps {
   label: string
   value: number
@@ -146,10 +147,3 @@ function BreakdownValue({
     </div>
   )
 }
-
-const paymentMethods: PaymentMethod[] = [
-  'efectivo',
-  'mercado_pago',
-  'tarjeta',
-]
-const expenseCategories: ExpenseCategory[] = ['mercaderia', 'operativo']

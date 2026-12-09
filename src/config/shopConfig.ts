@@ -18,6 +18,14 @@ export const shopConfig = {
     venta: 'Venta',
     egreso: 'Egreso',
   },
+  historyPeriods: [
+    { value: 'hoy', label: 'Día' },
+    { value: 'semana', label: 'Semana' },
+    { value: 'mes', label: 'Mes' },
+    { value: 'anio', label: 'Año' },
+  ],
+  paymentMethods: ['efectivo', 'mercado_pago', 'tarjeta'],
+  expenseCategories: ['mercaderia', 'operativo'],
   colors: {
     brand: '#9f1239',
     brandStrong: '#881337',

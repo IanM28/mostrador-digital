@@ -10,6 +10,13 @@ export interface GetPeriodRangeInput {
 }
 
 export type Period = 'hoy' | 'ayer' | 'semana' | 'mes' | 'anio' | 'rango'
+export type HistoryPeriod = Extract<Period, 'hoy' | 'semana' | 'mes' | 'anio'>
+
+interface GetAnchoredPeriodRangeInput {
+  period: HistoryPeriod
+  anchorDate: string
+  maximumDate: string
+}
 
 export function getPeriodRange({
   period,
@@ -37,6 +44,47 @@ export function getPeriodRange({
   if (period === 'mes') return { from: `${today.slice(0, 7)}-01`, to: today }
 
   return { from: `${today.slice(0, 4)}-01-01`, to: today }
+}
+
+export function getAnchoredPeriodRange({
+  period,
+  anchorDate,
+  maximumDate,
+}: GetAnchoredPeriodRangeInput): DateRange {
+  const anchor = parseIsoDate(anchorDate)
+  parseIsoDate(maximumDate)
+
+  if (anchorDate > maximumDate)
+    throw new RangeError('La fecha elegida no puede ser posterior a hoy.')
+
+  if (period === 'hoy') return { from: anchorDate, to: anchorDate }
+
+  if (period === 'semana') {
+    const daysSinceMonday = (anchor.getUTCDay() + 6) % 7
+    const monday = addUtcDays(anchor, -daysSinceMonday)
+    const sunday = addUtcDays(monday, 6)
+
+    return {
+      from: formatIsoDate(monday),
+      to: minIsoDate(formatIsoDate(sunday), maximumDate),
+    }
+  }
+
+  if (period === 'mes') {
+    const year = anchor.getUTCFullYear()
+    const month = anchor.getUTCMonth()
+    const monthEnd = new Date(Date.UTC(year, month + 1, 0))
+
+    return {
+      from: `${anchorDate.slice(0, 7)}-01`,
+      to: minIsoDate(formatIsoDate(monthEnd), maximumDate),
+    }
+  }
+
+  return {
+    from: `${anchorDate.slice(0, 4)}-01-01`,
+    to: minIsoDate(`${anchorDate.slice(0, 4)}-12-31`, maximumDate),
+  }
 }
 
 function validateRange(range: DateRange | undefined): DateRange {
@@ -71,4 +119,8 @@ function addUtcDays(date: Date, days: number): Date {
 
 function formatIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10)
+}
+
+function minIsoDate(firstDate: string, secondDate: string): string {
+  return firstDate < secondDate ? firstDate : secondDate
 }

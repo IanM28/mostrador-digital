@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   calculateCashDaySummary,
+  calculateCashSummaryFromRows,
+  summarizeEntriesByDate,
   type CashEntry,
 } from './cash-day-summary'
 
@@ -83,12 +85,73 @@ describe('calculateCashDaySummary', () => {
     expect(summary.byPaymentMethod.mercado_pago.netCents).toBe(0)
     expect(summary.expensesByCategory.mercaderia).toBe(0)
   })
+
+  it('calcula un período desde las filas agregadas por la base', () => {
+    const summary = calculateCashSummaryFromRows([
+      {
+        kind: 'venta',
+        payment_method: 'efectivo',
+        category: null,
+        total_cents: 2_000_000,
+      },
+      {
+        kind: 'egreso',
+        payment_method: 'efectivo',
+        category: 'operativo',
+        total_cents: 300_000,
+      },
+      {
+        kind: 'venta',
+        payment_method: 'mercado_pago',
+        category: null,
+        total_cents: 1_000_000,
+      },
+    ])
+
+    expect(summary.totalSalesCents).toBe(3_000_000)
+    expect(summary.totalExpensesCents).toBe(300_000)
+    expect(summary.netBalanceCents).toBe(2_700_000)
+    expect(summary.byPaymentMethod.efectivo.netCents).toBe(1_700_000)
+    expect(summary.expensesByCategory.operativo).toBe(300_000)
+  })
+
+  it('agrupa resúmenes diarios dentro de un rango y excluye anulados', () => {
+    const summaries = summarizeEntriesByDate([
+      createEntry({
+        id: 'day-one',
+        business_date: '2026-12-07',
+        kind: 'venta',
+        amount_cents: 100_000,
+        payment_method: 'efectivo',
+      }),
+      createEntry({
+        id: 'day-two',
+        business_date: '2026-12-08',
+        kind: 'egreso',
+        amount_cents: 30_000,
+        payment_method: 'tarjeta',
+        category: 'operativo',
+      }),
+      createEntry({
+        id: 'voided-day-two',
+        business_date: '2026-12-08',
+        kind: 'venta',
+        amount_cents: 500_000,
+        payment_method: 'tarjeta',
+        voided_at: '2026-12-08T19:00:00Z',
+      }),
+    ])
+
+    expect(summaries['2026-12-07'].netBalanceCents).toBe(100_000)
+    expect(summaries['2026-12-08'].netBalanceCents).toBe(-30_000)
+  })
 })
 
 function createEntry(
   overrides: Partial<CashEntry> & Pick<CashEntry, 'id' | 'kind' | 'amount_cents' | 'payment_method'>,
 ): CashEntry {
   return {
+    business_date: '2026-12-08',
     category: null,
     note: null,
     occurred_at: '2026-12-08T12:00:00Z',

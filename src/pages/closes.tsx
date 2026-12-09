@@ -1,11 +1,439 @@
-import { PlaceholderPage } from '../components/placeholder-page'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useAuth } from '../auth/auth-context'
+import { CashDaySummary } from '../components/cash-day-summary'
+import { CashMovementList } from '../components/cash-movement-list'
+import { calculateDailyClose } from '../domain/daily-close'
+import { formatCents, parsePesosToCents } from '../lib/money'
+import {
+  closeDay,
+  loadDailyClose,
+  loadPeriodReport,
+  type DailyClose,
+  type PeriodReport,
+} from '../lib/reports'
 
 export function ClosesPage() {
+  const { user } = useAuth()
+  const [businessDate, setBusinessDate] = useState(user?.today ?? '')
+  const [report, setReport] = useState<PeriodReport | null>(null)
+  const [dailyClose, setDailyClose] = useState<DailyClose | null>(null)
+  const [openingCash, setOpeningCash] = useState('0')
+  const [countedCash, setCountedCash] = useState('')
+  const [isLoading, setIsLoading] = useState(true)
+  const [isClosing, setIsClosing] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!user || !businessDate) return
+
+    let isCurrent = true
+
+    async function loadCloseData() {
+      setIsLoading(true)
+      setErrorMessage(null)
+      setSuccessMessage(null)
+
+      try {
+        const [nextReport, nextClose] = await Promise.all([
+          loadPeriodReport({
+            shopId: user!.shopId,
+            from: businessDate,
+            to: businessDate,
+          }),
+          loadDailyClose({
+            shopId: user!.shopId,
+            businessDate,
+          }),
+        ])
+
+        if (!isCurrent) return
+
+        setReport(nextReport)
+        setDailyClose(nextClose)
+        setOpeningCash(
+          nextClose ? centsToInputValue(nextClose.opening_cash_cents) : '0',
+        )
+        setCountedCash(
+          nextClose?.counted_cash_cents === null ||
+            nextClose?.counted_cash_cents === undefined
+            ? ''
+            : centsToInputValue(nextClose.counted_cash_cents),
+        )
+      } catch (error) {
+        if (!isCurrent) return
+
+        setReport(null)
+        setDailyClose(null)
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : 'No pudimos cargar el cierre.',
+        )
+      } finally {
+        if (isCurrent) setIsLoading(false)
+      }
+    }
+
+    void loadCloseData()
+
+    return () => {
+      isCurrent = false
+    }
+  }, [businessDate, user])
+
+  const preview = useMemo(() => {
+    const openingCashCents = parsePesosToCents(openingCash)
+    const countedCashCents = parsePesosToCents(countedCash)
+
+    if (
+      !report ||
+      openingCashCents === null ||
+      countedCashCents === null
+    )
+      return null
+
+    return calculateDailyClose({
+      openingCashCents,
+      countedCashCents,
+      summary: report.summary,
+    })
+  }, [countedCash, openingCash, report])
+
+  if (!user || user.role !== 'dueno') return null
+
+  const { shopId, today } = user
+  const isClosed = Boolean(dailyClose?.closed_at)
+  const formattedDate = formatDate(businessDate)
+
+  async function handleCloseDay(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setErrorMessage(null)
+    setSuccessMessage(null)
+
+    const openingCashCents = parsePesosToCents(openingCash)
+    const countedCashCents = parsePesosToCents(countedCash)
+
+    if (openingCashCents === null) {
+      setErrorMessage('Ingresá un fondo inicial válido, igual o mayor a cero.')
+      return
+    }
+
+    if (countedCashCents === null) {
+      setErrorMessage('Ingresá cuánto efectivo contaste en el cajón.')
+      return
+    }
+
+    const shouldClose = window.confirm(
+      `¿Cerrar la caja del ${formattedDate}? Después no se podrán cargar ni anular movimientos de ese día.`,
+    )
+
+    if (!shouldClose) return
+
+    setIsClosing(true)
+
+    try {
+      const savedClose = await closeDay({
+        shopId,
+        businessDate,
+        openingCashCents,
+        countedCashCents,
+      })
+      const updatedReport = await loadPeriodReport({
+        shopId,
+        from: businessDate,
+        to: businessDate,
+      })
+
+      setDailyClose(savedClose)
+      setReport(updatedReport)
+      setSuccessMessage('Caja cerrada correctamente.')
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'No pudimos cerrar la caja.',
+      )
+    } finally {
+      setIsClosing(false)
+    }
+  }
+
   return (
-    <PlaceholderPage
-      description="Los cierres y arqueos se implementarán en una fase posterior."
-      eyebrow="Solo dueño"
-      title="Cierres"
-    />
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-3xl font-black tracking-tight">Cierres</h1>
+        <p className="mt-1 text-stone-600">
+          Revisá el día, contá el efectivo y guardá la foto del cierre.
+        </p>
+      </header>
+
+      <section className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
+        <label className="block max-w-xs">
+          <span className="text-sm font-bold text-stone-800">Fecha a revisar</span>
+          <input
+            className={inputClasses}
+            max={today}
+            onChange={(event) => setBusinessDate(event.target.value)}
+            type="date"
+            value={businessDate}
+          />
+        </label>
+      </section>
+
+      {errorMessage ? (
+        <p
+          className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800"
+          role="alert"
+        >
+          {errorMessage}
+        </p>
+      ) : null}
+
+      {successMessage ? (
+        <p
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-950"
+          role="status"
+        >
+          {successMessage}
+        </p>
+      ) : null}
+
+      {isLoading ? (
+        <CloseSkeleton />
+      ) : report ? (
+        <>
+          <section
+            aria-labelledby="close-status-title"
+            className={`rounded-3xl border p-5 shadow-sm sm:p-6 ${
+              isClosed
+                ? 'border-emerald-300 bg-emerald-50'
+                : 'border-amber-300 bg-amber-50'
+            }`}
+          >
+            <h2 className="text-xl font-black" id="close-status-title">
+              {isClosed ? 'Caja cerrada' : 'Caja abierta'}
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-stone-700">
+              {isClosed
+                ? `El ${formattedDate} ya tiene un cierre guardado.`
+                : `El ${formattedDate} todavía admite movimientos.`}
+            </p>
+          </section>
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.35fr)]">
+            <ClosePanel
+              countedCash={countedCash}
+              dailyClose={dailyClose}
+              isClosed={isClosed}
+              isClosing={isClosing}
+              onCountedCashChange={setCountedCash}
+              onOpeningCashChange={setOpeningCash}
+              onSubmit={handleCloseDay}
+              openingCash={openingCash}
+              preview={preview}
+              report={report}
+            />
+            <CashDaySummary
+              summary={report.summary}
+              title={`Resumen — ${formattedDate}`}
+            />
+          </div>
+
+          <CashMovementList
+            description="Los anulados permanecen visibles y no integran el cierre."
+            emptyDescription="El día no tiene movimientos. Igual podés cerrarlo en cero."
+            entries={report.entries}
+            title="Movimientos del día"
+          />
+        </>
+      ) : null}
+    </div>
   )
 }
+
+interface ClosePanelProps {
+  countedCash: string
+  dailyClose: DailyClose | null
+  isClosed: boolean
+  isClosing: boolean
+  openingCash: string
+  preview: ReturnType<typeof calculateDailyClose> | null
+  report: PeriodReport
+  onCountedCashChange: (value: string) => void
+  onOpeningCashChange: (value: string) => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<void>
+}
+
+function ClosePanel({
+  countedCash,
+  dailyClose,
+  isClosed,
+  isClosing,
+  openingCash,
+  preview,
+  report,
+  onCountedCashChange,
+  onOpeningCashChange,
+  onSubmit,
+}: ClosePanelProps) {
+  const cashAmounts = report.summary.byPaymentMethod.efectivo
+
+  return (
+    <section
+      aria-labelledby="cash-count-title"
+      className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6"
+    >
+      <h2 className="text-xl font-bold" id="cash-count-title">
+        Arqueo de efectivo
+      </h2>
+
+      <div className="mt-5 space-y-3 text-sm">
+        <CloseRow label="Ventas en efectivo" value={cashAmounts.salesCents} />
+        <CloseRow label="Egresos en efectivo" value={cashAmounts.expensesCents} />
+      </div>
+
+      <form className="mt-6 space-y-5" onSubmit={onSubmit}>
+        <MoneyInput
+          disabled={isClosed || isClosing}
+          label="Fondo inicial"
+          onChange={onOpeningCashChange}
+          value={openingCash}
+        />
+        <MoneyInput
+          disabled={isClosed || isClosing}
+          label="Efectivo contado"
+          onChange={onCountedCashChange}
+          value={countedCash}
+        />
+
+        {isClosed && dailyClose ? (
+          <div className="rounded-2xl bg-stone-100 p-4">
+            <CloseRow
+              isEmphasized
+              label="Efectivo esperado al cerrar"
+              value={dailyClose.expected_cash_cents ?? 0}
+            />
+            <div className="mt-3">
+              <CloseRow
+                isEmphasized
+                label="Diferencia"
+                value={dailyClose.difference_cents ?? 0}
+              />
+            </div>
+          </div>
+        ) : preview ? (
+          <div className="rounded-2xl bg-stone-100 p-4">
+            <CloseRow
+              isEmphasized
+              label="Efectivo esperado"
+              value={preview.expectedCashCents}
+            />
+            <div className="mt-3">
+              <CloseRow
+                isEmphasized
+                label="Diferencia"
+                value={preview.differenceCents}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-stone-500">
+            Ingresá el efectivo contado para ver la diferencia.
+          </p>
+        )}
+
+        <button
+          className="min-h-14 w-full rounded-2xl bg-[var(--color-brand)] px-5 font-black text-white transition hover:bg-[var(--color-brand-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={isClosed || isClosing}
+          type="submit"
+        >
+          {isClosed ? 'Caja cerrada' : isClosing ? 'Cerrando…' : 'Cerrar caja'}
+        </button>
+      </form>
+    </section>
+  )
+}
+
+interface MoneyInputProps {
+  disabled: boolean
+  label: string
+  value: string
+  onChange: (value: string) => void
+}
+
+function MoneyInput({
+  disabled,
+  label,
+  value,
+  onChange,
+}: MoneyInputProps) {
+  return (
+    <label className="block">
+      <span className="text-sm font-bold text-stone-800">{label}</span>
+      <div className="relative mt-2">
+        <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center font-bold text-stone-500">
+          $
+        </span>
+        <input
+          autoComplete="off"
+          className={`${inputClasses} pl-9 text-lg font-bold tabular-nums`}
+          disabled={disabled}
+          inputMode="decimal"
+          maxLength={12}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="0"
+          value={value}
+        />
+      </div>
+    </label>
+  )
+}
+
+interface CloseRowProps {
+  label: string
+  value: number
+  isEmphasized?: boolean
+}
+
+function CloseRow({ label, value, isEmphasized = false }: CloseRowProps) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-stone-600">{label}</span>
+      <span className={`tabular-nums ${isEmphasized ? 'font-black' : 'font-bold'}`}>
+        {formatCents(value)}
+      </span>
+    </div>
+  )
+}
+
+function CloseSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Cargando cierre" className="space-y-4">
+      <div className="h-24 animate-pulse rounded-3xl bg-stone-200" />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="h-80 animate-pulse rounded-3xl bg-stone-200" />
+        <div className="h-80 animate-pulse rounded-3xl bg-stone-200" />
+      </div>
+    </div>
+  )
+}
+
+function centsToInputValue(cents: number): string {
+  const pesos = Math.floor(cents / 100)
+  const remainder = cents % 100
+
+  if (remainder === 0) return pesos.toString()
+
+  return `${pesos},${remainder.toString().padStart(2, '0')}`
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00Z`))
+}
+
+const inputClasses =
+  'mt-2 min-h-12 w-full rounded-2xl border border-stone-300 bg-white px-4 py-2 text-stone-950 outline-none transition placeholder:text-stone-400 focus:border-[var(--color-brand)] focus:ring-3 focus:ring-rose-100 disabled:cursor-not-allowed disabled:bg-stone-100'

@@ -172,7 +172,7 @@ export function CashEntryForm({
         <fieldset disabled={isClosed || isSubmitting}>
           <legend className={labelClasses}>Medio de pago</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-3">
-            {paymentMethods.map((method) => (
+            {shopConfig.paymentMethods.map((method) => (
               <label className={choiceLabelClasses} key={method}>
                 <input
                   checked={paymentMethod === method}
@@ -206,7 +206,7 @@ export function CashEntryForm({
             <fieldset disabled={isClosed || isSubmitting}>
               <legend className={labelClasses}>Categoría</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {expenseCategories.map((expenseCategory) => (
+                {shopConfig.expenseCategories.map((expenseCategory) => (
                   <label className={choiceLabelClasses} key={expenseCategory}>
                     <input
                       checked={category === expenseCategory}
@@ -403,13 +403,6 @@ function ChangeResult({
 }
 
 const entryKinds: EntryKind[] = ['venta', 'egreso']
-const paymentMethods: PaymentMethod[] = [
-  'efectivo',
-  'mercado_pago',
-  'tarjeta',
-]
-const expenseCategories: ExpenseCategory[] = ['mercaderia', 'operativo']
-
 const labelClasses = 'text-sm font-bold text-stone-800'
 const inputClasses =
   'min-h-14 w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-stone-950 outline-none transition placeholder:text-stone-400 focus:border-[var(--color-brand)] focus:ring-3 focus:ring-rose-100 disabled:cursor-not-allowed disabled:bg-stone-100'

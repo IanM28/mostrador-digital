@@ -175,6 +175,15 @@ export interface Database {
         Args: { p_at: string }
         Returns: string
       }
+      close_day: {
+        Args: {
+          p_shop: string
+          p_business_date: string
+          p_opening_cash_cents: number
+          p_counted_cash_cents: number
+        }
+        Returns: Database['public']['Tables']['daily_closes']['Row']
+      }
       daily_totals: {
         Args: { p_shop: string; p_from: string; p_to: string }
         Returns: {
@@ -192,6 +201,10 @@ export interface Database {
           tx_count: number
           total_cents: number
         }[]
+      }
+      is_owner: {
+        Args: { p_shop: string }
+        Returns: boolean
       }
       today_art: {
         Args: Record<PropertyKey, never>

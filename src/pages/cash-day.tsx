@@ -302,7 +302,7 @@ async function fetchCashDay(
     supabase
       .from('entries')
       .select(
-        'id, kind, amount_cents, payment_method, category, note, occurred_at, voided_at, void_reason',
+        'id, business_date, kind, amount_cents, payment_method, category, note, occurred_at, voided_at, void_reason',
       )
       .eq('shop_id', shopId)
       .eq('business_date', businessDate)

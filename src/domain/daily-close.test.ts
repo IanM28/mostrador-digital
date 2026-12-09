@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { calculateCashSummaryFromRows } from './cash-day-summary'
+import { calculateDailyClose, getDailyCloseStatus } from './daily-close'
+
+describe('calculateDailyClose', () => {
+  it('calcula esperado y diferencia usando solo movimientos en efectivo', () => {
+    const summary = calculateCashSummaryFromRows([
+      {
+        kind: 'venta',
+        payment_method: 'efectivo',
+        category: null,
+        total_cents: 8_000_000,
+      },
+      {
+        kind: 'venta',
+        payment_method: 'mercado_pago',
+        category: null,
+        total_cents: 4_500_000,
+      },
+      {
+        kind: 'venta',
+        payment_method: 'tarjeta',
+        category: null,
+        total_cents: 1_500_000,
+      },
+      {
+        kind: 'egreso',
+        payment_method: 'efectivo',
+        category: 'operativo',
+        total_cents: 200_000,
+      },
+      {
+        kind: 'egreso',
+        payment_method: 'mercado_pago',
+        category: 'mercaderia',
+        total_cents: 3_000_000,
+      },
+    ])
+
+    expect(
+      calculateDailyClose({
+        openingCashCents: 2_000_000,
+        countedCashCents: 9_750_000,
+        summary,
+      }),
+    ).toEqual({
+      expectedCashCents: 9_800_000,
+      differenceCents: -50_000,
+    })
+  })
+
+  it('rechaza fondo o contado negativos y valores no enteros', () => {
+    const summary = calculateCashSummaryFromRows([])
+
+    expect(() =>
+      calculateDailyClose({
+        openingCashCents: -1,
+        countedCashCents: 0,
+        summary,
+      }),
+    ).toThrow(TypeError)
+
+    expect(() =>
+      calculateDailyClose({
+        openingCashCents: 0,
+        countedCashCents: 1.5,
+        summary,
+      }),
+    ).toThrow(TypeError)
+  })
+})
+
+describe('getDailyCloseStatus', () => {
+  it('distingue una caja abierta de una cerrada', () => {
+    expect(getDailyCloseStatus(null)).toBe('open')
+    expect(getDailyCloseStatus('2026-12-09T15:00:00Z')).toBe('closed')
+  })
+})
