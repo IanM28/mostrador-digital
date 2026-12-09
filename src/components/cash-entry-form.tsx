@@ -1,5 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { shopConfig } from '../config/shopConfig'
+import {
+  calculateChange,
+  type ChangeCalculation,
+} from '../domain/change-calculator'
 import type {
   EntryKind,
   ExpenseCategory,
@@ -33,6 +37,8 @@ export function CashEntryForm({
   const [category, setCategory] = useState<ExpenseCategory | null>(null)
   const [note, setNote] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
+  const [isChangeCalculatorOpen, setIsChangeCalculatorOpen] = useState(false)
+  const [paidAmount, setPaidAmount] = useState('')
 
   const parsedAmountCents = parsePesosToCents(amount)
   const formattedAmount =
@@ -43,6 +49,20 @@ export function CashEntryForm({
   function handleKindChange(nextKind: EntryKind) {
     setKind(nextKind)
     setValidationError(null)
+
+    if (nextKind === 'venta') return
+
+    setIsChangeCalculatorOpen(false)
+    setPaidAmount('')
+  }
+
+  function handlePaymentMethodChange(nextPaymentMethod: PaymentMethod) {
+    setPaymentMethod(nextPaymentMethod)
+
+    if (nextPaymentMethod === 'efectivo') return
+
+    setIsChangeCalculatorOpen(false)
+    setPaidAmount('')
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -78,6 +98,8 @@ export function CashEntryForm({
 
     setAmount('')
     setNote('')
+    setPaidAmount('')
+    setIsChangeCalculatorOpen(false)
   }
 
   return (
@@ -156,7 +178,7 @@ export function CashEntryForm({
                   checked={paymentMethod === method}
                   className="peer sr-only"
                   name="payment-method"
-                  onChange={() => setPaymentMethod(method)}
+                  onChange={() => handlePaymentMethodChange(method)}
                   type="radio"
                   value={method}
                 />
@@ -167,6 +189,17 @@ export function CashEntryForm({
             ))}
           </div>
         </fieldset>
+
+        {kind === 'venta' && paymentMethod === 'efectivo' ? (
+          <ChangeCalculator
+            isDisabled={isClosed || isSubmitting}
+            isOpen={isChangeCalculatorOpen}
+            onOpenChange={setIsChangeCalculatorOpen}
+            onPaidAmountChange={setPaidAmount}
+            paidAmount={paidAmount}
+            totalCents={parsedAmountCents}
+          />
+        ) : null}
 
         {kind === 'egreso' ? (
           <>
@@ -234,6 +267,138 @@ export function CashEntryForm({
         </button>
       </form>
     </section>
+  )
+}
+
+interface ChangeCalculatorProps {
+  isDisabled: boolean
+  isOpen: boolean
+  paidAmount: string
+  totalCents: number | null
+  onOpenChange: (isOpen: boolean) => void
+  onPaidAmountChange: (amount: string) => void
+}
+
+function ChangeCalculator({
+  isDisabled,
+  isOpen,
+  paidAmount,
+  totalCents,
+  onOpenChange,
+  onPaidAmountChange,
+}: ChangeCalculatorProps) {
+  const paidCents = parsePesosToCents(paidAmount)
+  const hasValidTotal = totalCents !== null && totalCents > 0
+  const calculation =
+    hasValidTotal && paidCents !== null
+      ? calculateChange({ totalCents, paidCents })
+      : null
+
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+      <button
+        aria-controls="change-calculator-content"
+        aria-expanded={isOpen}
+        className="flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm font-bold text-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50"
+        disabled={isDisabled}
+        onClick={() => onOpenChange(!isOpen)}
+        type="button"
+      >
+        <span>Calcular cambio</span>
+        <span aria-hidden="true" className="text-lg leading-none">
+          {isOpen ? '−' : '+'}
+        </span>
+      </button>
+
+      {isOpen ? (
+        <div className="mt-4 border-t border-stone-200 pt-4" id="change-calculator-content">
+          <label className="block">
+            <span className={labelClasses}>Con cuánto paga ($)</span>
+            <input
+              aria-describedby={
+                !hasValidTotal
+                  ? 'change-total-warning'
+                  : paidAmount && paidCents === null
+                    ? 'change-paid-warning'
+                    : calculation
+                      ? 'change-result'
+                      : undefined
+              }
+              autoComplete="off"
+              className={`${inputClasses} mt-2 text-lg font-bold tabular-nums`}
+              disabled={isDisabled}
+              inputMode="decimal"
+              maxLength={12}
+              onChange={(event) => onPaidAmountChange(event.target.value)}
+              placeholder="0"
+              value={paidAmount}
+            />
+          </label>
+
+          {!hasValidTotal ? (
+            <p
+              className="mt-3 text-sm font-medium text-amber-800"
+              id="change-total-warning"
+              role="status"
+            >
+              Ingresá un monto mayor a cero para calcular el cambio.
+            </p>
+          ) : null}
+
+          {hasValidTotal && paidAmount && paidCents === null ? (
+            <p
+              className="mt-3 text-sm font-medium text-amber-800"
+              id="change-paid-warning"
+              role="status"
+            >
+              Ingresá un importe válido.
+            </p>
+          ) : null}
+
+          {calculation ? (
+            <ChangeResult calculation={calculation} />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function ChangeResult({
+  calculation,
+}: {
+  calculation: ChangeCalculation
+}) {
+  if (calculation.status === 'exact')
+    return (
+      <p
+        className="mt-3 rounded-xl bg-emerald-100 px-4 py-3 text-sm font-black text-emerald-950"
+        id="change-result"
+        role="status"
+      >
+        Plata justa. No hay que dar cambio.
+      </p>
+    )
+
+  if (calculation.status === 'shortfall')
+    return (
+      <p
+        className="mt-3 rounded-xl bg-amber-100 px-4 py-3 text-sm font-black text-amber-950"
+        id="change-result"
+        role="status"
+      >
+        Faltan {formatCents(calculation.amountCents)}
+      </p>
+    )
+
+  return (
+    <p
+      className="mt-3 rounded-xl bg-emerald-100 px-4 py-3 text-sm font-black text-emerald-950"
+      id="change-result"
+      role="status"
+    >
+      Cambio a devolver: {formatCents(calculation.amountCents)}
+    </p>
   )
 }
 
