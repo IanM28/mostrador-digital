@@ -7,12 +7,16 @@ export const shopConfig = {
   },
   paymentMethodLabels: {
     efectivo: 'Efectivo',
-    mercado_pago: 'Mercado Pago',
+    mercado_pago: 'Mercado Pago / Transferencia / QR',
     tarjeta: 'Tarjeta',
   },
   expenseCategoryLabels: {
-    mercaderia: 'Mercadería',
-    operativo: 'Gastos del local',
+    mercaderia: 'Mercadería / Proveedores',
+    operativo: 'Gastos operativos',
+  },
+  entryKindLabels: {
+    venta: 'Venta',
+    egreso: 'Egreso',
   },
   colors: {
     brand: '#9f1239',

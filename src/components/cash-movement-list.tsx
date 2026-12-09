@@ -1,0 +1,152 @@
+import { shopConfig } from '../config/shopConfig'
+import type { CashEntry } from '../domain/cash-day-summary'
+import { formatCents } from '../lib/money'
+
+interface CashMovementListProps {
+  entries: CashEntry[]
+  isClosed: boolean
+  voidingEntryId: string | null
+  onVoid: (entryId: string) => Promise<void>
+}
+
+export function CashMovementList({
+  entries,
+  isClosed,
+  voidingEntryId,
+  onVoid,
+}: CashMovementListProps) {
+  async function handleVoid(entry: CashEntry) {
+    const shouldVoid = window.confirm(
+      `¿Anular ${shopConfig.entryKindLabels[entry.kind].toLowerCase()} de ${formatCents(entry.amount_cents)}? El movimiento seguirá visible.`,
+    )
+
+    if (!shouldVoid) return
+
+    await onVoid(entry.id)
+  }
+
+  return (
+    <section aria-labelledby="movements-title">
+      <div>
+        <h2 className="text-xl font-bold tracking-tight" id="movements-title">
+          Movimientos de hoy
+        </h2>
+        <p className="mt-1 text-sm text-stone-600">
+          Más recientes primero. Los anulados no se incluyen en el resumen.
+        </p>
+      </div>
+
+      {entries.length === 0 ? (
+        <div className="mt-4 rounded-3xl border border-dashed border-stone-300 bg-white px-5 py-10 text-center">
+          <p className="font-bold text-stone-800">Todavía no hay movimientos.</p>
+          <p className="mt-1 text-sm text-stone-500">
+            Registrá la primera venta o egreso del día.
+          </p>
+        </div>
+      ) : (
+        <ol className="mt-4 space-y-3">
+          {entries.map((entry) => {
+            const isVoided = Boolean(entry.voided_at)
+            const isVoiding = voidingEntryId === entry.id
+
+            return (
+              <li
+                className={`rounded-3xl border bg-white p-4 shadow-sm sm:p-5 ${
+                  isVoided
+                    ? 'border-stone-200 bg-stone-100/80 text-stone-500'
+                    : 'border-stone-200'
+                }`}
+                key={entry.id}
+              >
+                <article>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className={isVoided ? 'line-through' : undefined}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-black">
+                          {shopConfig.entryKindLabels[entry.kind]}
+                        </p>
+                        <span className="text-sm text-stone-500">
+                          {formatEntryTime(entry.occurred_at)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm font-medium">
+                        {shopConfig.paymentMethodLabels[entry.payment_method]}
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <p
+                        className={`text-lg font-black tabular-nums ${
+                          entry.kind === 'egreso' && !isVoided
+                            ? 'text-red-700'
+                            : ''
+                        } ${isVoided ? 'line-through' : ''}`}
+                      >
+                        {entry.kind === 'egreso' ? '−' : ''}
+                        {formatCents(entry.amount_cents)}
+                      </p>
+                      {isVoided ? (
+                        <span className="mt-1 inline-flex rounded-full bg-stone-700 px-2.5 py-1 text-xs font-bold text-white">
+                          Anulado
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {entry.category ? (
+                    <p className={`mt-3 text-sm ${isVoided ? 'line-through' : ''}`}>
+                      <span className="font-bold">Categoría:</span>{' '}
+                      {shopConfig.expenseCategoryLabels[entry.category]}
+                    </p>
+                  ) : null}
+
+                  {entry.note ? (
+                    <p
+                      className={`mt-2 text-sm leading-6 text-stone-600 ${
+                        isVoided ? 'line-through' : ''
+                      }`}
+                    >
+                      {entry.note}
+                    </p>
+                  ) : null}
+
+                  {isVoided && entry.void_reason ? (
+                    <p className="mt-2 text-xs text-stone-500">
+                      Motivo: {entry.void_reason}
+                    </p>
+                  ) : null}
+
+                  {!isVoided ? (
+                    <div className="mt-4 flex justify-end border-t border-stone-200 pt-3">
+                      <button
+                        className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={isClosed || isVoiding || Boolean(voidingEntryId)}
+                        onClick={() => handleVoid(entry)}
+                        type="button"
+                      >
+                        {isVoiding
+                          ? 'Anulando…'
+                          : isClosed
+                            ? 'Caja cerrada'
+                            : 'Anular'}
+                      </button>
+                    </div>
+                  ) : null}
+                </article>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+function formatEntryTime(occurredAt: string): string {
+  return new Intl.DateTimeFormat('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'America/Argentina/Buenos_Aires',
+  }).format(new Date(occurredAt))
+}

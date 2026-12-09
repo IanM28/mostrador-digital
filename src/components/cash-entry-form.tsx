@@ -1,0 +1,253 @@
+import { useState, type FormEvent } from 'react'
+import { shopConfig } from '../config/shopConfig'
+import type {
+  EntryKind,
+  ExpenseCategory,
+  PaymentMethod,
+} from '../domain/cash-day-summary'
+import { formatCents, parsePesosToCents } from '../lib/money'
+
+export interface CashEntryInput {
+  kind: EntryKind
+  amountCents: number
+  paymentMethod: PaymentMethod
+  category: ExpenseCategory | null
+  note: string | null
+}
+
+interface CashEntryFormProps {
+  isClosed: boolean
+  isSubmitting: boolean
+  onSubmit: (input: CashEntryInput) => Promise<boolean>
+}
+
+export function CashEntryForm({
+  isClosed,
+  isSubmitting,
+  onSubmit,
+}: CashEntryFormProps) {
+  const [kind, setKind] = useState<EntryKind>('venta')
+  const [amount, setAmount] = useState('')
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>('efectivo')
+  const [category, setCategory] = useState<ExpenseCategory | null>(null)
+  const [note, setNote] = useState('')
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  const parsedAmountCents = parsePesosToCents(amount)
+  const formattedAmount =
+    parsedAmountCents && parsedAmountCents > 0
+      ? formatCents(parsedAmountCents)
+      : '$0'
+
+  function handleKindChange(nextKind: EntryKind) {
+    setKind(nextKind)
+    setValidationError(null)
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setValidationError(null)
+
+    if (!parsedAmountCents || parsedAmountCents <= 0) {
+      setValidationError('Ingresá un monto mayor a cero.')
+      return
+    }
+
+    if (kind === 'egreso' && !category) {
+      setValidationError('Elegí una categoría para el egreso.')
+      return
+    }
+
+    const trimmedNote = note.trim()
+
+    if (trimmedNote.length > 280) {
+      setValidationError('El detalle no puede superar los 280 caracteres.')
+      return
+    }
+
+    const wasSaved = await onSubmit({
+      kind,
+      amountCents: parsedAmountCents,
+      paymentMethod,
+      category: kind === 'egreso' ? category : null,
+      note: kind === 'egreso' && trimmedNote ? trimmedNote : null,
+    })
+
+    if (!wasSaved) return
+
+    setAmount('')
+    setNote('')
+  }
+
+  return (
+    <section
+      aria-labelledby="new-entry-title"
+      className="rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight" id="new-entry-title">
+            Registrar movimiento
+          </h2>
+          <p className="mt-1 text-sm text-stone-600">
+            Cargá el monto y guardalo en pocos pasos.
+          </p>
+        </div>
+        <output
+          aria-label="Monto ingresado"
+          className="shrink-0 text-xl font-black tabular-nums text-[var(--color-brand)]"
+        >
+          {formattedAmount}
+        </output>
+      </div>
+
+      <form className="mt-6 space-y-6" onSubmit={handleSubmit}>
+        <fieldset disabled={isClosed || isSubmitting}>
+          <legend className={labelClasses}>Tipo</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {entryKinds.map((entryKind) => (
+              <label className={choiceLabelClasses} key={entryKind}>
+                <input
+                  checked={kind === entryKind}
+                  className="peer sr-only"
+                  name="entry-kind"
+                  onChange={() => handleKindChange(entryKind)}
+                  type="radio"
+                  value={entryKind}
+                />
+                <span className={choiceContentClasses}>
+                  {shopConfig.entryKindLabels[entryKind]}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <label className="block">
+          <span className={labelClasses}>Monto en pesos</span>
+          <div className="relative mt-2">
+            <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-lg font-bold text-stone-500">
+              $
+            </span>
+            <input
+              aria-describedby={validationError ? 'entry-validation-error' : undefined}
+              autoComplete="off"
+              className={`${inputClasses} pl-9 text-xl font-bold tabular-nums`}
+              disabled={isClosed || isSubmitting}
+              inputMode="decimal"
+              maxLength={12}
+              onChange={(event) => {
+                setAmount(event.target.value)
+                setValidationError(null)
+              }}
+              placeholder="0"
+              value={amount}
+            />
+          </div>
+        </label>
+
+        <fieldset disabled={isClosed || isSubmitting}>
+          <legend className={labelClasses}>Medio de pago</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+            {paymentMethods.map((method) => (
+              <label className={choiceLabelClasses} key={method}>
+                <input
+                  checked={paymentMethod === method}
+                  className="peer sr-only"
+                  name="payment-method"
+                  onChange={() => setPaymentMethod(method)}
+                  type="radio"
+                  value={method}
+                />
+                <span className={`${choiceContentClasses} min-h-16`}>
+                  {shopConfig.paymentMethodLabels[method]}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {kind === 'egreso' ? (
+          <>
+            <fieldset disabled={isClosed || isSubmitting}>
+              <legend className={labelClasses}>Categoría</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {expenseCategories.map((expenseCategory) => (
+                  <label className={choiceLabelClasses} key={expenseCategory}>
+                    <input
+                      checked={category === expenseCategory}
+                      className="peer sr-only"
+                      name="expense-category"
+                      onChange={() => {
+                        setCategory(expenseCategory)
+                        setValidationError(null)
+                      }}
+                      type="radio"
+                      value={expenseCategory}
+                    />
+                    <span className={choiceContentClasses}>
+                      {shopConfig.expenseCategoryLabels[expenseCategory]}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className="block">
+              <span className={labelClasses}>Nota o detalle (opcional)</span>
+              <textarea
+                className={`${inputClasses} mt-2 min-h-24 resize-y`}
+                disabled={isClosed || isSubmitting}
+                maxLength={280}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Proveedor o qué se compró"
+                value={note}
+              />
+              <span className="mt-1 block text-right text-xs text-stone-500">
+                {note.length}/280
+              </span>
+            </label>
+          </>
+        ) : null}
+
+        {validationError ? (
+          <p
+            className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800"
+            id="entry-validation-error"
+            role="alert"
+          >
+            {validationError}
+          </p>
+        ) : null}
+
+        <button
+          className="min-h-14 w-full rounded-2xl bg-[var(--color-brand)] px-5 text-base font-black text-white transition hover:bg-[var(--color-brand-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={isClosed || isSubmitting}
+          type="submit"
+        >
+          {isClosed
+            ? 'Caja cerrada'
+            : isSubmitting
+              ? 'Guardando…'
+              : `Registrar ${shopConfig.entryKindLabels[kind].toLowerCase()}`}
+        </button>
+      </form>
+    </section>
+  )
+}
+
+const entryKinds: EntryKind[] = ['venta', 'egreso']
+const paymentMethods: PaymentMethod[] = [
+  'efectivo',
+  'mercado_pago',
+  'tarjeta',
+]
+const expenseCategories: ExpenseCategory[] = ['mercaderia', 'operativo']
+
+const labelClasses = 'text-sm font-bold text-stone-800'
+const inputClasses =
+  'min-h-14 w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-stone-950 outline-none transition placeholder:text-stone-400 focus:border-[var(--color-brand)] focus:ring-3 focus:ring-rose-100 disabled:cursor-not-allowed disabled:bg-stone-100'
+const choiceLabelClasses = 'group relative cursor-pointer'
+const choiceContentClasses =
+  'flex min-h-12 items-center justify-center rounded-2xl border border-stone-300 bg-white px-3 py-3 text-center text-sm font-bold leading-5 text-stone-700 transition group-hover:border-stone-400 peer-checked:border-[var(--color-brand)] peer-checked:bg-rose-50 peer-checked:text-[var(--color-brand-strong)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brand)] peer-disabled:cursor-not-allowed peer-disabled:opacity-50'
