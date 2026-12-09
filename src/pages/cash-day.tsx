@@ -6,10 +6,12 @@ import {
   type CashEntryInput,
 } from '../components/cash-entry-form'
 import { CashMovementList } from '../components/cash-movement-list'
+import { shopConfig } from '../config/shopConfig'
 import {
   calculateCashDaySummary,
   type CashEntry,
 } from '../domain/cash-day-summary'
+import { formatBusinessDate } from '../lib/date-format'
 import { supabase } from '../lib/supabase'
 
 export function CashDayPage() {
@@ -59,10 +61,9 @@ export function CashDayPage() {
   if (!user) return null
 
   const { id: userId, shopId, today } = user
-  const formattedDate = new Intl.DateTimeFormat('es-AR', {
+  const formattedDate = formatBusinessDate(today, {
     dateStyle: 'full',
-    timeZone: 'UTC',
-  }).format(new Date(`${today}T00:00:00Z`))
+  })
 
   async function handleRefresh() {
     setErrorMessage(null)
@@ -170,7 +171,7 @@ export function CashDayPage() {
       .update({
         voided_at: new Date().toISOString(),
         voided_by: userId,
-        void_reason: 'Anulado desde Caja del día',
+        void_reason: shopConfig.copy.cashDayVoidReason,
       })
       .eq('id', entryId)
       .eq('shop_id', shopId)
@@ -234,16 +235,25 @@ export function CashDayPage() {
 
       {errorMessage ? (
         <div
-          className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800"
+          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800 sm:flex-row sm:items-center sm:justify-between"
           role="alert"
         >
-          {errorMessage}
+          <span>{errorMessage}</span>
+          <button
+            className="min-h-11 self-start rounded-xl border border-red-300 bg-white px-4 font-bold text-red-800 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 sm:self-auto"
+            disabled={isLoading || isRefreshing}
+            onClick={handleRefresh}
+            type="button"
+          >
+            Reintentar
+          </button>
         </div>
       ) : null}
 
       {successMessage ? (
         <p
           className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-900"
+          aria-live="polite"
           role="status"
         >
           {successMessage}
@@ -254,7 +264,7 @@ export function CashDayPage() {
         <CashDaySkeleton />
       ) : (
         <>
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(20rem,0.9fr)_minmax(0,1.35fr)]">
+          <div className="grid items-start gap-6 md:grid-cols-[minmax(19rem,0.9fr)_minmax(0,1.1fr)] lg:grid-cols-[minmax(20rem,0.9fr)_minmax(0,1.35fr)]">
             <CashEntryForm
               isClosed={Boolean(closedAt)}
               isSubmitting={isSubmitting}

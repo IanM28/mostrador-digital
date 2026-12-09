@@ -17,14 +17,14 @@ Entra en esta v1:
 - Cierre del día: fondo, efectivo esperado, contado, diferencia, y aviso si el día cambió después de cerrar.
 - Períodos: Hoy, Ayer, Esta semana, Este mes, Este año, y un rango. CSV de ese período.
 - Anular y editar. La sesión queda iniciada. PWA en la tablet y la misma web en el celular.
-- Dos usuarios (dueño y mostrador), creados en el panel de Supabase. Los dos pueden cargar, corregir, anular y cerrar.
+- Dos usuarios (dueño y mostrador), creados en el panel de Supabase. Los dos pueden cargar y anular mientras la caja está abierta. Historial y cierres quedan reservados al dueño.
 
 Queda para v2, y no se construye en estas fases:
 
 - Catálogo, kilos, stock, pago mixto en un solo movimiento.
 - Separar débito/crédito, o transferencia y QR, en botones distintos.
 - Proveedores con cuenta corriente, ticket impreso, cola offline.
-- Bloquear el día cerrado, alta de usuarios dentro de la app, integrar el posnet.
+- Alta de usuarios dentro de la app, integrar el posnet.
 - Factura electrónica. Este sistema es el libro interno del local.
 
 ## Reglas de negocio
@@ -44,7 +44,7 @@ diferencia        = efectivo contado − efectivo esperado
 - Resultado de caja = todas las ventas − todos los egresos. Es un resultado de caja: la mercadería se anota cuando se paga. No es ganancia contable.
 - Neto de un medio = ventas de ese medio − egresos de ese medio. El neto de efectivo más el fondo es el esperado del cajón.
 - El fondo arranca en 0. No se copia solo del día anterior.
-- Al cerrar se guarda una foto (`expected_cash_cents`, `difference_cents`, `counted_cash_cents`, `closed_at`, `closed_by`). Si después entra un movimiento, la pantalla muestra el número de la foto y el número recalculado.
+- Al cerrar se guarda una foto (`expected_cash_cents`, `difference_cents`, `counted_cash_cents`, `closed_at`, `closed_by`). El día queda bloqueado para nuevas cargas, ediciones y anulaciones tanto en la interfaz como en la base.
 - No hay borrado. Anular completa `voided_at` y `voided_by` (la razón es opcional, tope 280 caracteres). Lo anulado sigue en la lista y sale de los totales. Deshacer es una anulación con razón `Deshacer`.
 - El autor lo escribe el trigger `entries_set_author`. El cliente no manda `created_by`. No se puede cambiar `id`, `shop_id` ni `created_by`.
 - Una venta lleva `category` en null. Un egreso lleva `mercaderia` u `operativo`. El monto es siempre mayor que cero.
@@ -206,33 +206,48 @@ Verificación, antes de la fase 5:
 
 Objetivo: el arqueo del día y los totales por período, calculados en la base.
 
+> Estado vigente de cierre: Historial y Cierres son funciones del dueño. Cerrar
+> congela el local y día en UI y base; no se aceptan movimientos posteriores.
+> La implementación consolidó estas funciones en `cash-day`, `history`,
+> `closes`, `daily-close`, `reports` y `csv`.
+
 Archivos a crear:
 
-- `src/domain/arqueo.ts`, `src/domain/arqueo.test.ts`
-- `src/lib/report.ts`
+- `src/domain/daily-close.ts`, `src/domain/daily-close.test.ts`
+- `src/domain/cash-day-summary.ts`, `src/domain/cash-day-summary.test.ts`
+- `src/lib/reports.ts`
 - `src/lib/csv.ts`
-- `src/components/period-filters.tsx`
 
-Archivos a modificar: `src/pages/caja.tsx`.
+Pantallas: `src/pages/cash-day.tsx`, `src/pages/history.tsx`, `src/pages/closes.tsx`.
 
-- [ ] `arqueo.ts` puro, en centavos: `expectedCash({ opening, cashSales, cashExpenses })`, `difference({ counted, expected })`, `netByMethod(summary)`, `cashResult({ sales, expenses })`. Cubrilo con el día de ejemplo: esperado `9800000`, diferencia `-50000`, resultado `10800000`. Mercado Pago y tarjeta no entran a `expectedCash`.
-- [ ] `report.ts` llama `period_summary` y `daily_totals` con el `shopId` y el `{ from, to }` de `periods.ts`. La fecha ancla es `today_art()`, releída al abrir Caja.
-- [ ] Filtros: Hoy, Ayer, Esta semana, Este mes, Este año, Rango. El rango pide desde y hasta inclusivos. Esta semana, este mes y este año cortan en hoy.
-- [ ] En Hoy, el bloque de arriba es el arqueo: fondo editable (default 0), ventas en efectivo, egresos en efectivo, esperado, campo contado, diferencia y “Cerrar caja”. Guardar el fondo en `daily_closes` sin exigir el cierre (`closed_at` null, y entonces `expected_cash_cents` y `difference_cents` también null).
-- [ ] Cerrar caja hace upsert por `(shop_id, business_date)` con `opening_cash_cents`, `counted_cash_cents`, la foto del esperado y de la diferencia, `closed_at` y `closed_by`. El contado es obligatorio para cerrar y no puede ser negativo.
-- [ ] Si la fila ya está cerrada y el esperado vivo difiere de `expected_cash_cents`, mostrar “Al cerrar” y “Ahora”.
-- [ ] Debajo, en cualquier período: ventas por medio, egresos por categoría, egresos por medio, neto por medio y resultado de caja. En semana, mes, año y rango, tabla por día con `daily_totals` (fecha, ventas, egresos). El campo de contar billetes solo aparece en Hoy.
-- [ ] CSV del período abierto: una fila por día (`fecha`, `ventas_centavos`, `egresos_centavos`) y, al final, el desglose de `period_summary`. Se arma en el navegador, sin bucket de Storage.
-- [ ] Listado del período, anulados visibles y fuera de las sumas. Las sumas salen de las funciones, no de recorrer páginas de filas en el cliente.
+- [x] `daily-close.ts` y `cash-day-summary.ts` son puros y trabajan en centavos. El día de ejemplo da esperado `9800000`, diferencia `-50000` y resultado `10800000`.
+- [x] `reports.ts` llama `period_summary` y `daily_totals` con `shopId`; la fecha ancla de sesión viene de `today_art()`.
+- [x] Filtros vigentes: Día, Semana, Mes y Año, con fecha ancla limitada por `today_art()`.
+- [x] Cierres muestra fondo editable, ventas y egresos en efectivo, esperado, contado y diferencia.
+- [x] Cerrar caja hace upsert por `(shop_id, business_date)` con la foto completa. El contado es obligatorio y no puede ser negativo.
+- [x] Una fila cerrada bloquea nuevas cargas, ediciones y anulaciones del mismo local y día.
+- [x] Los períodos muestran ventas, egresos, netos y resultado; Semana agrega tarjetas diarias y Mes un calendario interactivo.
+- [x] CSV del período: filas diarias en centavos y, al final, el desglose de `period_summary`.
+- [x] Listado del período con anulados visibles y fuera de las sumas; los totales no se calculan recorriendo la lista.
 
 Verificación, antes de la fase 6:
 
-- [ ] Cargado el día de ejemplo, Hoy muestra esperado `$98.000`. Con contado `$97.500`, la diferencia es `−$500` y el resultado de caja es `$108.000`.
-- [ ] Las ventas de Mercado Pago y de tarjeta no mueven el esperado. El egreso de $30.000 en Mercado Pago tampoco.
-- [ ] La suma de `daily_totals` de la semana coincide con el total del período. Un movimiento de las 22:00 entra en ese día y no en el siguiente.
-- [ ] Cerrar y después insertar otra venta en efectivo muestra la foto vieja y el esperado nuevo.
-- [ ] El CSV abre en una planilla y los centavos cierran con la pantalla.
-- [ ] `npm test` (incluido `arqueo.test.ts` y `periods.test.ts`) y `npm run build` pasan.
+- [x] Cargado el día de ejemplo, Cierres muestra esperado `$98.000`. Con contado `$97.500`, la diferencia es `−$500` y el resultado de caja es `$108.000`.
+- [x] Las ventas de Mercado Pago y de tarjeta no mueven el esperado. El egreso de $30.000 en Mercado Pago tampoco.
+- [x] La suma de `daily_totals` de la semana coincide con el total del período. Un movimiento de las 22:00 entra en ese día y no en el siguiente.
+- [x] Cerrar y después intentar insertar, editar o anular en ese local y día es rechazado por la base.
+- [x] El CSV incluye BOM UTF-8, separador compatible con planillas y valores exactos en centavos.
+- [x] `npm test`, `npm run lint` y `npm run build` pasan.
+
+### Cierre de Fase 5
+
+- [x] Resumen, arqueo y cambio están aislados en funciones puras y cubiertos con el día de ejemplo.
+- [x] Historial ofrece día, semana, mes y año, resumen semanal y calendario mensual interactivo.
+- [x] El CSV usa los agregados del servidor y conserva los valores exactos en centavos.
+- [x] `shop_id`, RLS y `today_art()` siguen siendo la frontera de tenant y fecha de negocio.
+- [x] El bloqueo concurrente se serializa por `(shop_id, business_date)` sin bloquear otros locales.
+- [x] Caja, Historial y Cierres cubren carga, error con reintento, vacío, éxito y estado cerrado.
+- [x] Los catálogos, límites, roles, navegación, locale y zonas horarias configurables viven en `shopConfig`.
 
 ## Fase 6 — Correcciones, entrega y aceptación
 

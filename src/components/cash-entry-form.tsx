@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { shopConfig } from '../config/shopConfig'
+import {
+  isCashPaymentMethod,
+  shopConfig,
+} from '../config/shopConfig'
 import {
   calculateChange,
   type ChangeCalculation,
@@ -30,10 +33,10 @@ export function CashEntryForm({
   isSubmitting,
   onSubmit,
 }: CashEntryFormProps) {
-  const [kind, setKind] = useState<EntryKind>('venta')
+  const [kind, setKind] = useState<EntryKind>(shopConfig.defaultEntryKind)
   const [amount, setAmount] = useState('')
   const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>('efectivo')
+    useState<PaymentMethod>(shopConfig.defaultPaymentMethod)
   const [category, setCategory] = useState<ExpenseCategory | null>(null)
   const [note, setNote] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -50,7 +53,7 @@ export function CashEntryForm({
     setKind(nextKind)
     setValidationError(null)
 
-    if (nextKind === 'venta') return
+    if (nextKind === shopConfig.defaultEntryKind) return
 
     setIsChangeCalculatorOpen(false)
     setPaidAmount('')
@@ -59,7 +62,7 @@ export function CashEntryForm({
   function handlePaymentMethodChange(nextPaymentMethod: PaymentMethod) {
     setPaymentMethod(nextPaymentMethod)
 
-    if (nextPaymentMethod === 'efectivo') return
+    if (isCashPaymentMethod(nextPaymentMethod)) return
 
     setIsChangeCalculatorOpen(false)
     setPaidAmount('')
@@ -81,8 +84,10 @@ export function CashEntryForm({
 
     const trimmedNote = note.trim()
 
-    if (trimmedNote.length > 280) {
-      setValidationError('El detalle no puede superar los 280 caracteres.')
+    if (trimmedNote.length > shopConfig.noteMaxLength) {
+      setValidationError(
+        `El detalle no puede superar los ${shopConfig.noteMaxLength} caracteres.`,
+      )
       return
     }
 
@@ -190,7 +195,7 @@ export function CashEntryForm({
           </div>
         </fieldset>
 
-        {kind === 'venta' && paymentMethod === 'efectivo' ? (
+        {kind === 'venta' && isCashPaymentMethod(paymentMethod) ? (
           <ChangeCalculator
             isDisabled={isClosed || isSubmitting}
             isOpen={isChangeCalculatorOpen}
@@ -232,13 +237,13 @@ export function CashEntryForm({
               <textarea
                 className={`${inputClasses} mt-2 min-h-24 resize-y`}
                 disabled={isClosed || isSubmitting}
-                maxLength={280}
+                maxLength={shopConfig.noteMaxLength}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="Proveedor o qué se compró"
+                placeholder={shopConfig.copy.expenseNotePlaceholder}
                 value={note}
               />
               <span className="mt-1 block text-right text-xs text-stone-500">
-                {note.length}/280
+                {note.length}/{shopConfig.noteMaxLength}
               </span>
             </label>
           </>
@@ -402,7 +407,7 @@ function ChangeResult({
   )
 }
 
-const entryKinds: EntryKind[] = ['venta', 'egreso']
+const entryKinds: readonly EntryKind[] = shopConfig.entryKinds
 const labelClasses = 'text-sm font-bold text-stone-800'
 const inputClasses =
   'min-h-14 w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-stone-950 outline-none transition placeholder:text-stone-400 focus:border-[var(--color-brand)] focus:ring-3 focus:ring-rose-100 disabled:cursor-not-allowed disabled:bg-stone-100'

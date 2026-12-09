@@ -175,6 +175,10 @@ export interface Database {
         Args: { p_at: string }
         Returns: string
       }
+      cash_day_lock_key: {
+        Args: { p_shop: string; p_business_date: string }
+        Returns: number
+      }
       close_day: {
         Args: {
           p_shop: string
@@ -204,6 +208,14 @@ export interface Database {
       }
       is_owner: {
         Args: { p_shop: string }
+        Returns: boolean
+      }
+      is_member: {
+        Args: { p_shop: string }
+        Returns: boolean
+      }
+      shares_shop: {
+        Args: { p_user: string }
         Returns: boolean
       }
       today_art: {

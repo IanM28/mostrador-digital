@@ -27,7 +27,7 @@ export function LoginPage() {
       <section className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-xl shadow-stone-900/5 sm:p-8">
         <div className="mb-8">
           <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-brand)]">
-            Mostrador digital
+            {shopConfig.productName}
           </p>
           <h1 className="text-3xl font-bold tracking-tight">{shopConfig.name}</h1>
           <p className="mt-2 text-sm leading-6 text-stone-600">

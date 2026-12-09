@@ -3,7 +3,12 @@ import { useAuth } from '../auth/auth-context'
 import { CashDaySummary } from '../components/cash-day-summary'
 import { CashMovementList } from '../components/cash-movement-list'
 import { DateNavigation } from '../components/date-navigation'
-import { calculateDailyClose } from '../domain/daily-close'
+import { isOwnerRole, shopConfig } from '../config/shopConfig'
+import {
+  calculateDifference,
+  calculateExpectedCash,
+} from '../domain/daily-close'
+import { formatBusinessDate } from '../lib/date-format'
 import { formatCents, parsePesosToCents } from '../lib/money'
 import {
   closeDay,
@@ -24,6 +29,7 @@ export function ClosesPage() {
   const [isClosing, setIsClosing] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
     if (!user || !businessDate) return
@@ -81,31 +87,36 @@ export function ClosesPage() {
     return () => {
       isCurrent = false
     }
-  }, [businessDate, user])
+  }, [businessDate, reloadCount, user])
 
   const preview = useMemo(() => {
     const openingCashCents = parsePesosToCents(openingCash)
     const countedCashCents = parsePesosToCents(countedCash)
 
-    if (
-      !report ||
-      openingCashCents === null ||
-      countedCashCents === null
-    )
-      return null
+    if (!report || openingCashCents === null) return null
 
-    return calculateDailyClose({
+    const expectedCashCents = calculateExpectedCash({
       openingCashCents,
-      countedCashCents,
       summary: report.summary,
     })
+
+    return {
+      expectedCashCents,
+      differenceCents:
+        countedCashCents === null
+          ? null
+          : calculateDifference({
+              countedCashCents,
+              expectedCashCents,
+            }),
+    }
   }, [countedCash, openingCash, report])
 
-  if (!user || user.role !== 'dueno') return null
+  if (!user || !isOwnerRole(user.role)) return null
 
   const { shopId, today } = user
   const isClosed = Boolean(dailyClose?.closed_at)
-  const formattedDate = formatDate(businessDate)
+  const formattedDate = formatBusinessDate(businessDate)
 
   async function handleCloseDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -178,17 +189,26 @@ export function ClosesPage() {
       </section>
 
       {errorMessage ? (
-        <p
-          className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800"
+        <div
+          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800 sm:flex-row sm:items-center sm:justify-between"
           role="alert"
         >
-          {errorMessage}
-        </p>
+          <span>{errorMessage}</span>
+          <button
+            className="min-h-11 self-start rounded-xl border border-red-300 bg-white px-4 font-bold text-red-800 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 sm:self-auto"
+            disabled={isLoading}
+            onClick={() => setReloadCount((current) => current + 1)}
+            type="button"
+          >
+            Reintentar
+          </button>
+        </div>
       ) : null}
 
       {successMessage ? (
         <p
           className="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-semibold text-emerald-950"
+          aria-live="polite"
           role="status"
         >
           {successMessage}
@@ -217,7 +237,7 @@ export function ClosesPage() {
             </p>
           </section>
 
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.35fr)]">
+          <div className="grid items-start gap-6 md:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.1fr)] lg:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.35fr)]">
             <ClosePanel
               countedCash={countedCash}
               dailyClose={dailyClose}
@@ -237,7 +257,7 @@ export function ClosesPage() {
           </div>
 
           <CashMovementList
-            description="Los anulados permanecen visibles y no integran el cierre."
+            description={shopConfig.copy.voidedExcludedFromSummary}
             emptyDescription="El día no tiene movimientos. Igual podés cerrarlo en cero."
             entries={report.entries}
             title="Movimientos del día"
@@ -254,7 +274,7 @@ interface ClosePanelProps {
   isClosed: boolean
   isClosing: boolean
   openingCash: string
-  preview: ReturnType<typeof calculateDailyClose> | null
+  preview: ClosePreview | null
   report: PeriodReport
   onCountedCashChange: (value: string) => void
   onOpeningCashChange: (value: string) => void
@@ -273,7 +293,8 @@ function ClosePanel({
   onOpeningCashChange,
   onSubmit,
 }: ClosePanelProps) {
-  const cashAmounts = report.summary.byPaymentMethod.efectivo
+  const cashAmounts =
+    report.summary.byPaymentMethod[shopConfig.cashPaymentMethod]
 
   return (
     <section
@@ -325,17 +346,23 @@ function ClosePanel({
               label="Efectivo esperado"
               value={preview.expectedCashCents}
             />
-            <div className="mt-3">
-              <CloseRow
-                isEmphasized
-                label="Diferencia"
-                value={preview.differenceCents}
-              />
-            </div>
+            {preview.differenceCents === null ? (
+              <p className="mt-3 text-xs font-medium text-stone-500">
+                Ingresá el efectivo contado para calcular la diferencia.
+              </p>
+            ) : (
+              <div className="mt-3">
+                <CloseRow
+                  isEmphasized
+                  label="Diferencia"
+                  value={preview.differenceCents}
+                />
+              </div>
+            )}
           </div>
         ) : (
           <p className="text-sm text-stone-500">
-            Ingresá el efectivo contado para ver la diferencia.
+            Ingresá un fondo inicial válido para calcular el esperado.
           </p>
         )}
 
@@ -349,6 +376,11 @@ function ClosePanel({
       </form>
     </section>
   )
+}
+
+interface ClosePreview {
+  expectedCashCents: number
+  differenceCents: number | null
 }
 
 interface MoneyInputProps {
@@ -422,15 +454,6 @@ function centsToInputValue(cents: number): string {
   if (remainder === 0) return pesos.toString()
 
   return `${pesos},${remainder.toString().padStart(2, '0')}`
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`))
 }
 
 const inputClasses =

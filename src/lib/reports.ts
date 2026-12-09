@@ -3,6 +3,7 @@ import {
   type CashEntry,
   type CashSummary,
 } from '../domain/cash-day-summary'
+import { shopConfig } from '../config/shopConfig'
 import type { DailyTotal } from '../domain/period-navigation'
 import type { Database } from './database.types'
 import { supabase } from './supabase'
@@ -35,7 +36,7 @@ export async function loadPeriodReport({
       .gte('business_date', from)
       .lte('business_date', to)
       .order('occurred_at', { ascending: false })
-      .limit(MAX_VISIBLE_ENTRIES),
+      .limit(shopConfig.movementDetailLimit),
     supabase.rpc('period_summary', {
       p_shop: shopId,
       p_from: from,
@@ -138,4 +139,3 @@ export async function closeDay({
 
 const ENTRY_SELECT =
   'id, business_date, kind, amount_cents, payment_method, category, note, occurred_at, voided_at, void_reason'
-const MAX_VISIBLE_ENTRIES = 1_000

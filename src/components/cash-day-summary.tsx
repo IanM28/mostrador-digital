@@ -1,5 +1,8 @@
 import { useId } from 'react'
-import { shopConfig } from '../config/shopConfig'
+import {
+  isCashPaymentMethod,
+  shopConfig,
+} from '../config/shopConfig'
 import type {
   CashDaySummary as CashDaySummaryData,
 } from '../domain/cash-day-summary'
@@ -56,13 +59,13 @@ export function CashDaySummary({
               >
                 <div>
                   <p className="font-bold">
-                    {method === 'efectivo'
-                      ? `${shopConfig.paymentMethodLabels[method]} en cajón`
+                    {isCashPaymentMethod(method)
+                      ? shopConfig.copy.cashDrawerLabel
                       : shopConfig.paymentMethodLabels[method]}
                   </p>
-                  {method === 'efectivo' ? (
+                  {isCashPaymentMethod(method) ? (
                     <p className="mt-0.5 text-xs text-stone-500">
-                      Neto de ventas y egresos en efectivo
+                      {shopConfig.copy.cashDrawerDescription}
                     </p>
                   ) : null}
                 </div>

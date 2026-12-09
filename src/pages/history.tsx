@@ -16,6 +16,11 @@ import {
   type HistoryPeriod,
 } from '../lib/periods'
 import {
+  formatBusinessDate,
+  formatBusinessDateRange,
+} from '../lib/date-format'
+import { buildPeriodCsv, downloadCsv } from '../lib/csv'
+import {
   loadPeriodReport,
   type PeriodReport,
 } from '../lib/reports'
@@ -34,6 +39,8 @@ export function HistoryPage() {
     useState<PeriodReport | null>(null)
   const [isSelectedDayLoading, setIsSelectedDayLoading] = useState(false)
   const [selectedDayError, setSelectedDayError] = useState<string | null>(null)
+  const [reloadCount, setReloadCount] = useState(0)
+  const [selectedDayReloadCount, setSelectedDayReloadCount] = useState(0)
 
   const range = useMemo(() => {
     if (!user || !anchorDate) return null
@@ -81,7 +88,7 @@ export function HistoryPage() {
     return () => {
       isCurrent = false
     }
-  }, [range, user])
+  }, [range, reloadCount, user])
 
   useEffect(() => {
     if (!user || !selectedCalendarDate) {
@@ -123,11 +130,12 @@ export function HistoryPage() {
     return () => {
       isCurrent = false
     }
-  }, [selectedCalendarDate, user])
+  }, [selectedCalendarDate, selectedDayReloadCount, user])
 
   if (!user || !range) return null
 
-  const periodLabel = formatPeriodLabel(range.from, range.to)
+  const periodLabel = formatBusinessDateRange(range.from, range.to)
+  const exportFilename = `caja-${range.from}-${range.to}.csv`
   const dailyTotals = report
     ? fillDailyTotals({
         from: range.from,
@@ -152,6 +160,18 @@ export function HistoryPage() {
     setPeriod('hoy')
     setAnchorDate(date)
     setSelectedCalendarDate(null)
+  }
+
+  function handleExportCsv() {
+    if (!report) return
+
+    downloadCsv({
+      contents: buildPeriodCsv({
+        dailyTotals: report.dailyTotals,
+        summary: report.summary,
+      }),
+      filename: exportFilename,
+    })
   }
 
   return (
@@ -201,17 +221,35 @@ export function HistoryPage() {
           />
         </div>
 
-        <p className="mt-4 text-sm font-semibold text-stone-600">
-          Mostrando: {periodLabel}
-        </p>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-semibold text-stone-600">
+            Mostrando: {periodLabel}
+          </p>
+          <button
+            className="min-h-11 self-start rounded-xl border border-stone-300 bg-white px-4 text-sm font-bold text-stone-700 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
+            disabled={isLoading || !report}
+            onClick={handleExportCsv}
+            type="button"
+          >
+            Descargar CSV
+          </button>
+        </div>
       </section>
 
       {errorMessage ? (
         <div
-          className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800"
+          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-semibold text-red-800 sm:flex-row sm:items-center sm:justify-between"
           role="alert"
         >
-          {errorMessage}
+          <span>{errorMessage}</span>
+          <button
+            className="min-h-11 self-start rounded-xl border border-red-300 bg-white px-4 font-bold text-red-800 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 sm:self-auto"
+            disabled={isLoading}
+            onClick={() => setReloadCount((current) => current + 1)}
+            type="button"
+          >
+            Reintentar
+          </button>
         </div>
       ) : null}
 
@@ -253,6 +291,9 @@ export function HistoryPage() {
                   errorMessage={selectedDayError}
                   isLoading={isSelectedDayLoading}
                   onGoToDay={handleGoToDay}
+                  onRetry={() =>
+                    setSelectedDayReloadCount((current) => current + 1)
+                  }
                   report={selectedDayReport}
                 />
               ) : null}
@@ -260,7 +301,7 @@ export function HistoryPage() {
           ) : null}
 
           <CashMovementList
-            description="Más recientes primero. Los anulados permanecen visibles y no integran el resumen."
+            description={`Más recientes primero. ${shopConfig.copy.voidedExcludedFromSummary}`}
             emptyDescription="No hay movimientos registrados en el período seleccionado."
             entries={report.entries}
             showDate={range.from !== range.to}
@@ -295,16 +336,22 @@ function WeeklyBreakdown({
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {totals.map((total) => (
           <button
+            aria-label={`Abrir ${formatBusinessDate(total.businessDate, {
+              dateStyle: 'full',
+            })}, ventas ${formatCents(total.salesCents)}, egresos ${formatCents(total.expensesCents)}`}
             className="rounded-3xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:border-[var(--color-brand)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)]"
             key={total.businessDate}
             onClick={() => onSelectDay(total.businessDate)}
             type="button"
           >
             <p className="font-black capitalize">
-              {formatWeekday(total.businessDate)}
+              {formatBusinessDate(total.businessDate, { weekday: 'long' })}
             </p>
             <p className="mt-0.5 text-xs text-stone-500">
-              {formatShortDate(total.businessDate)}
+              {formatBusinessDate(total.businessDate, {
+                day: '2-digit',
+                month: '2-digit',
+              })}
             </p>
             <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2">
               <p className="text-xs font-semibold text-emerald-800">Ventas</p>
@@ -357,7 +404,10 @@ function MonthCalendar({
     >
       <div>
         <h2 className="text-xl font-bold capitalize" id="month-calendar-title">
-          {formatMonth(monthDate)}
+          {formatBusinessDate(monthDate, {
+            month: 'long',
+            year: 'numeric',
+          })}
         </h2>
         <p className="mt-1 text-sm text-stone-600">
           Seleccioná un día para desplegar su resumen.
@@ -389,7 +439,7 @@ function MonthCalendar({
 
           return (
             <button
-              aria-label={`${formatDate(day.date)}: ${
+              aria-label={`${formatBusinessDate(day.date)}: ${
                 hasActivity ? `balance ${formatCents(netCents)}` : 'sin movimientos'
               }`}
               className={[
@@ -434,6 +484,7 @@ interface SelectedDayPanelProps {
   isLoading: boolean
   report: PeriodReport | null
   onGoToDay: (date: string) => void
+  onRetry: () => void
 }
 
 function SelectedDayPanel({
@@ -442,6 +493,7 @@ function SelectedDayPanel({
   isLoading,
   report,
   onGoToDay,
+  onRetry,
 }: SelectedDayPanelProps) {
   return (
     <section
@@ -451,7 +503,7 @@ function SelectedDayPanel({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-black" id="selected-day-title">
-            Detalle del {formatDate(date)}
+            Detalle del {formatBusinessDate(date)}
           </h2>
           <p className="mt-1 text-sm text-stone-600">
             Resumen y movimientos del día seleccionado.
@@ -467,9 +519,19 @@ function SelectedDayPanel({
       </div>
 
       {errorMessage ? (
-        <p className="mt-5 text-sm font-semibold text-red-800" role="alert">
-          {errorMessage}
-        </p>
+        <div
+          className="mt-5 flex flex-col gap-3 text-sm font-semibold text-red-800 sm:flex-row sm:items-center sm:justify-between"
+          role="alert"
+        >
+          <span>{errorMessage}</span>
+          <button
+            className="min-h-11 self-start rounded-xl border border-red-300 bg-white px-4 font-bold transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 sm:self-auto"
+            onClick={onRetry}
+            type="button"
+          >
+            Reintentar
+          </button>
+        </div>
       ) : isLoading ? (
         <div
           aria-busy="true"
@@ -480,10 +542,10 @@ function SelectedDayPanel({
         <div className="mt-6 space-y-6">
           <CashDaySummary
             summary={report.summary}
-            title={`Resumen — ${formatDate(date)}`}
+            title={`Resumen — ${formatBusinessDate(date)}`}
           />
           <CashMovementList
-            description="Los anulados permanecen visibles y no integran el resumen."
+            description={shopConfig.copy.voidedExcludedFromSummary}
             emptyDescription="No hay movimientos registrados en este día."
             entries={report.entries}
             title="Movimientos del día seleccionado"
@@ -505,42 +567,4 @@ function HistorySkeleton() {
       <div className="h-56 animate-pulse rounded-3xl bg-stone-200" />
     </div>
   )
-}
-
-function formatPeriodLabel(from: string, to: string): string {
-  if (from === to) return formatDate(from)
-
-  return `${formatDate(from)} al ${formatDate(to)}`
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`))
-}
-
-function formatShortDate(value: string): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: '2-digit',
-    timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`))
-}
-
-function formatWeekday(value: string): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    weekday: 'long',
-    timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`))
-}
-
-function formatMonth(value: string): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${value}T00:00:00Z`))
 }

@@ -1,3 +1,4 @@
+import { shopConfig } from '../config/shopConfig'
 import type { CashSummary } from './cash-day-summary'
 
 export type DailyCloseStatus = 'open' | 'closed'
@@ -6,6 +7,16 @@ interface CalculateDailyCloseInput {
   openingCashCents: number
   countedCashCents: number
   summary: CashSummary
+}
+
+interface CalculateExpectedCashInput {
+  openingCashCents: number
+  summary: CashSummary
+}
+
+interface CalculateDifferenceInput {
+  countedCashCents: number
+  expectedCashCents: number
 }
 
 export interface DailyCloseCalculation {
@@ -18,17 +29,39 @@ export function calculateDailyClose({
   countedCashCents,
   summary,
 }: CalculateDailyCloseInput): DailyCloseCalculation {
-  assertNonNegativeCents(openingCashCents, 'El fondo inicial')
-  assertNonNegativeCents(countedCashCents, 'El efectivo contado')
-
-  const cashAmounts = summary.byPaymentMethod.efectivo
-  const expectedCashCents =
-    openingCashCents + cashAmounts.salesCents - cashAmounts.expensesCents
+  const expectedCashCents = calculateExpectedCash({
+    openingCashCents,
+    summary,
+  })
 
   return {
     expectedCashCents,
-    differenceCents: countedCashCents - expectedCashCents,
+    differenceCents: calculateDifference({
+      countedCashCents,
+      expectedCashCents,
+    }),
   }
+}
+
+export function calculateExpectedCash({
+  openingCashCents,
+  summary,
+}: CalculateExpectedCashInput): number {
+  assertNonNegativeCents(openingCashCents, 'El fondo inicial')
+
+  const cashAmounts = summary.byPaymentMethod[shopConfig.cashPaymentMethod]
+
+  return openingCashCents + cashAmounts.salesCents - cashAmounts.expensesCents
+}
+
+export function calculateDifference({
+  countedCashCents,
+  expectedCashCents,
+}: CalculateDifferenceInput): number {
+  assertNonNegativeCents(countedCashCents, 'El efectivo contado')
+  assertSafeCents(expectedCashCents, 'El efectivo esperado')
+
+  return countedCashCents - expectedCashCents
 }
 
 export function getDailyCloseStatus(closedAt: string | null): DailyCloseStatus {
@@ -38,4 +71,9 @@ export function getDailyCloseStatus(closedAt: string | null): DailyCloseStatus {
 function assertNonNegativeCents(value: number, label: string) {
   if (!Number.isSafeInteger(value) || value < 0)
     throw new TypeError(`${label} debe ser un entero no negativo en centavos.`)
+}
+
+function assertSafeCents(value: number, label: string) {
+  if (!Number.isSafeInteger(value))
+    throw new TypeError(`${label} debe ser un entero seguro en centavos.`)
 }

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { shopConfig } from '../config/shopConfig'
 import type { CashEntry } from '../domain/cash-day-summary'
+import { formatMovementDateTime } from '../lib/date-format'
 import { formatCents } from '../lib/money'
 
 interface CashMovementListProps {
@@ -20,7 +21,7 @@ export function CashMovementList({
   voidingEntryId = null,
   onVoid,
   title = 'Movimientos de hoy',
-  description = 'Más recientes primero. Los anulados no se incluyen en el resumen.',
+  description = `Más recientes primero. ${shopConfig.copy.voidedExcludedFromSummary}`,
   emptyDescription = 'Registrá la primera venta o egreso del día.',
   showDate = false,
 }: CashMovementListProps) {
@@ -75,7 +76,7 @@ export function CashMovementList({
                           {shopConfig.entryKindLabels[entry.kind]}
                         </p>
                         <span className="text-sm text-stone-500">
-                          {formatEntryDateTime(entry.occurred_at, showDate)}
+                          {formatMovementDateTime(entry.occurred_at, showDate)}
                         </span>
                       </div>
                       <p className="mt-1 text-sm font-medium">
@@ -149,18 +150,4 @@ export function CashMovementList({
       )}
     </section>
   )
-}
-
-function formatEntryDateTime(
-  occurredAt: string,
-  showDate: boolean,
-): string {
-  return new Intl.DateTimeFormat('es-AR', {
-    day: showDate ? '2-digit' : undefined,
-    month: showDate ? '2-digit' : undefined,
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'America/Argentina/Buenos_Aires',
-  }).format(new Date(occurredAt))
 }

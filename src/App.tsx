@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/auth-context'
-import { shopConfig } from './config/shopConfig'
+import { isOwnerRole, shopConfig } from './config/shopConfig'
 import { CashDayPage } from './pages/cash-day'
 import { ClosesPage } from './pages/closes'
 import { HistoryPage } from './pages/history'
@@ -28,7 +28,7 @@ export function App() {
       <Route path="/entrar" element={<Navigate replace to="/caja" />} />
       <Route element={<AppShell />}>
         <Route path="/caja" element={<CashDayPage />} />
-        {user?.role === 'dueno' ? (
+        {user && isOwnerRole(user.role) ? (
           <>
             <Route path="/historial" element={<HistoryPage />} />
             <Route path="/cierres" element={<ClosesPage />} />

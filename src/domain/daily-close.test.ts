@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { calculateCashSummaryFromRows } from './cash-day-summary'
-import { calculateDailyClose, getDailyCloseStatus } from './daily-close'
+import {
+  calculateDailyClose,
+  calculateDifference,
+  calculateExpectedCash,
+  getDailyCloseStatus,
+} from './daily-close'
 
 describe('calculateDailyClose', () => {
   it('calcula esperado y diferencia usando solo movimientos en efectivo', () => {
@@ -67,6 +72,36 @@ describe('calculateDailyClose', () => {
         summary,
       }),
     ).toThrow(TypeError)
+  })
+
+  it('permite calcular el esperado antes de ingresar el contado', () => {
+    const summary = calculateCashSummaryFromRows([
+      {
+        kind: 'venta',
+        payment_method: 'efectivo',
+        category: null,
+        total_cents: 500_000,
+      },
+      {
+        kind: 'egreso',
+        payment_method: 'efectivo',
+        category: 'operativo',
+        total_cents: 100_000,
+      },
+    ])
+
+    const expectedCashCents = calculateExpectedCash({
+      openingCashCents: 200_000,
+      summary,
+    })
+
+    expect(expectedCashCents).toBe(600_000)
+    expect(
+      calculateDifference({
+        countedCashCents: 590_000,
+        expectedCashCents,
+      }),
+    ).toBe(-10_000)
   })
 })
 

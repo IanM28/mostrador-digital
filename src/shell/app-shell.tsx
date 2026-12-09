@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/auth-context'
-import { shopConfig } from '../config/shopConfig'
+import { isOwnerRole, shopConfig } from '../config/shopConfig'
 
 export function AppShell() {
   const { user, signOut } = useAuth()
@@ -10,8 +10,9 @@ export function AppShell() {
 
   if (!user) return null
 
-  const navigationItems =
-    user.role === 'dueno' ? ownerNavigationItems : counterNavigationItems
+  const navigationItems = shopConfig.navigationItems.filter(
+    (item) => !item.ownerOnly || isOwnerRole(user.role),
+  )
 
   async function handleSignOut() {
     setSignOutError(null)
@@ -52,7 +53,7 @@ export function AppShell() {
         <nav aria-label="Navegación principal" className="mx-auto max-w-6xl px-4 sm:px-6">
           <ul className="flex gap-1 overflow-x-auto">
             {navigationItems.map((item) => (
-              <li className="min-w-fit" key={item.to}>
+              <li className="min-w-fit" key={item.path}>
                 <NavLink
                   className={({ isActive }) =>
                     [
@@ -62,7 +63,7 @@ export function AppShell() {
                         : 'border-transparent text-stone-600 hover:text-stone-950',
                     ].join(' ')
                   }
-                  to={item.to}
+                  to={item.path}
                 >
                   {item.label}
                 </NavLink>
@@ -88,18 +89,3 @@ export function AppShell() {
     </div>
   )
 }
-
-interface NavigationItem {
-  label: string
-  to: string
-}
-
-const counterNavigationItems: NavigationItem[] = [
-  { label: 'Caja del día', to: '/caja' },
-]
-
-const ownerNavigationItems: NavigationItem[] = [
-  ...counterNavigationItems,
-  { label: 'Historial', to: '/historial' },
-  { label: 'Cierres', to: '/cierres' },
-]
