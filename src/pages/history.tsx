@@ -3,7 +3,9 @@ import { useAuth } from '../auth/auth-context'
 import { CashDaySummary } from '../components/cash-day-summary'
 import { CashMovementList } from '../components/cash-movement-list'
 import { DateNavigation } from '../components/date-navigation'
+import { HistoryPrintReport } from '../components/history-print-report'
 import { shopConfig } from '../config/shopConfig'
+import { prepareHistoryPrintReport } from '../domain/history-print-report'
 import {
   buildMonthCalendar,
   fillDailyTotals,
@@ -21,7 +23,9 @@ import {
 } from '../lib/date-format'
 import { buildPeriodCsv, downloadCsv } from '../lib/csv'
 import {
+  loadDailyClose,
   loadPeriodReport,
+  type DailyClose,
   type PeriodReport,
 } from '../lib/reports'
 
@@ -30,6 +34,10 @@ export function HistoryPage() {
   const [period, setPeriod] = useState<HistoryPeriod>('hoy')
   const [anchorDate, setAnchorDate] = useState(user?.today ?? '')
   const [report, setReport] = useState<PeriodReport | null>(null)
+  const [dailyClose, setDailyClose] = useState<DailyClose | null>(null)
+  const [printIssuedAt, setPrintIssuedAt] = useState(
+    () => new Date().toISOString(),
+  )
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string | null>(
@@ -62,17 +70,29 @@ export function HistoryPage() {
       setErrorMessage(null)
 
       try {
-        const nextReport = await loadPeriodReport({
-          shopId: user!.shopId,
-          from: range!.from,
-          to: range!.to,
-        })
+        const [nextReport, nextDailyClose] = await Promise.all([
+          loadPeriodReport({
+            shopId: user!.shopId,
+            from: range!.from,
+            to: range!.to,
+          }),
+          period === 'hoy'
+            ? loadDailyClose({
+                shopId: user!.shopId,
+                businessDate: range!.from,
+              })
+            : Promise.resolve(null),
+        ])
 
-        if (isCurrent) setReport(nextReport)
+        if (isCurrent) {
+          setReport(nextReport)
+          setDailyClose(nextDailyClose)
+        }
       } catch (error) {
         if (!isCurrent) return
 
         setReport(null)
+        setDailyClose(null)
         setErrorMessage(
           error instanceof Error
             ? error.message
@@ -88,7 +108,7 @@ export function HistoryPage() {
     return () => {
       isCurrent = false
     }
-  }, [range, reloadCount, user])
+  }, [period, range, reloadCount, user])
 
   useEffect(() => {
     if (!user || !selectedCalendarDate) {
@@ -150,6 +170,27 @@ export function HistoryPage() {
           maximumDate: user.today,
         })
       : []
+  const printReport = report
+    ? prepareHistoryPrintReport({
+        period,
+        from: range.from,
+        to: range.to,
+        issuedAt: printIssuedAt,
+        summary: report.summary,
+        dailyTotals: report.dailyTotals,
+        entries: report.entries,
+        totalEntries: report.totalEntries,
+        dailyClose: dailyClose
+          ? {
+              closedAt: dailyClose.closed_at,
+              openingCashCents: dailyClose.opening_cash_cents,
+              countedCashCents: dailyClose.counted_cash_cents,
+              expectedCashCents: dailyClose.expected_cash_cents,
+              differenceCents: dailyClose.difference_cents,
+            }
+          : null,
+      })
+    : null
 
   function handlePeriodChange(nextPeriod: HistoryPeriod) {
     setPeriod(nextPeriod)
@@ -174,8 +215,16 @@ export function HistoryPage() {
     })
   }
 
+  function handlePrintReport() {
+    if (!report) return
+
+    setPrintIssuedAt(new Date().toISOString())
+    requestAnimationFrame(() => window.print())
+  }
+
   return (
-    <div className="space-y-6">
+    <>
+      <div className="screen-only space-y-6">
       <header>
         <h1 className="text-3xl font-black tracking-tight">Historial</h1>
         <p className="mt-1 text-stone-600">
@@ -225,14 +274,24 @@ export function HistoryPage() {
           <p className="text-sm font-semibold text-stone-600">
             Mostrando: {periodLabel}
           </p>
-          <button
-            className="min-h-11 self-start rounded-xl border border-stone-300 bg-white px-4 text-sm font-bold text-stone-700 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
-            disabled={isLoading || !report}
-            onClick={handleExportCsv}
-            type="button"
-          >
-            Descargar CSV
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="min-h-11 rounded-xl border border-stone-300 bg-white px-4 text-sm font-bold text-stone-700 transition hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)] disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isLoading || !report}
+              onClick={handleExportCsv}
+              type="button"
+            >
+              Descargar CSV
+            </button>
+            <button
+              className="min-h-11 rounded-xl bg-stone-900 px-4 text-sm font-bold text-white transition hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={isLoading || !report}
+              onClick={handlePrintReport}
+              type="button"
+            >
+              {shopConfig.copy.historyReport.buttonLabel}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -309,7 +368,9 @@ export function HistoryPage() {
           />
         </>
       ) : null}
-    </div>
+      </div>
+      {printReport ? <HistoryPrintReport report={printReport} /> : null}
+    </>
   )
 }
 
