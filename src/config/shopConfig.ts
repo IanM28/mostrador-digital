@@ -2,6 +2,10 @@ export const shopConfig = {
   shopId: 'c1e5b000-0000-4000-8000-000000000001',
   name: 'Pollería El Pibe',
   productName: 'Mostrador digital',
+  defaultPath: '/caja',
+  browser: {
+    description: 'Gestión de caja y movimientos de Pollería El Pibe.',
+  },
   locale: 'es-AR',
   businessDateTimeZone: 'UTC',
   displayTimeZone: 'America/Argentina/Buenos_Aires',
@@ -96,6 +100,8 @@ export const shopConfig = {
     },
   },
 } as const
+
+export const shopPageTitle = `${shopConfig.productName} · ${shopConfig.name}`
 
 export type ShopRole = keyof typeof shopConfig.roleLabels
 

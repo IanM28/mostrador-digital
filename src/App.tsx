@@ -1,12 +1,20 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/auth-context'
 import { isOwnerRole, shopConfig } from './config/shopConfig'
-import { CashDayPage } from './pages/cash-day'
-import { ClosesPage } from './pages/closes'
-import { HistoryPage } from './pages/history'
 import { LoginPage } from './pages/login'
+import { NotFoundPage } from './pages/not-found'
 import { AppShell } from './shell/app-shell'
+
+const CashDayPage = lazy(() =>
+  import('./pages/cash-day').then((module) => ({ default: module.CashDayPage })),
+)
+const ClosesPage = lazy(() =>
+  import('./pages/closes').then((module) => ({ default: module.ClosesPage })),
+)
+const HistoryPage = lazy(() =>
+  import('./pages/history').then((module) => ({ default: module.HistoryPage })),
+)
 
 export function App() {
   const { status, user } = useAuth()
@@ -19,24 +27,62 @@ export function App() {
     return (
       <Routes>
         <Route path="/entrar" element={<LoginPage />} />
-        <Route path="*" element={<Navigate replace to="/entrar" />} />
+        <Route
+          path="*"
+          element={
+            <NotFoundPage
+              homeLabel="Volver al ingreso"
+              homePath="/entrar"
+              isStandalone
+            />
+          }
+        />
       </Routes>
     )
 
   return (
     <Routes>
-      <Route path="/entrar" element={<Navigate replace to="/caja" />} />
+      <Route
+        path="/entrar"
+        element={<Navigate replace to={shopConfig.defaultPath} />}
+      />
       <Route element={<AppShell />}>
-        <Route path="/caja" element={<CashDayPage />} />
+        <Route path="/caja" element={withRouteLoading(<CashDayPage />)} />
         {user && isOwnerRole(user.role) ? (
           <>
-            <Route path="/historial" element={<HistoryPage />} />
-            <Route path="/cierres" element={<ClosesPage />} />
+            <Route path="/historial" element={withRouteLoading(<HistoryPage />)} />
+            <Route path="/cierres" element={withRouteLoading(<ClosesPage />)} />
           </>
         ) : null}
+        <Route
+          path="*"
+          element={
+            <NotFoundPage
+              homeLabel="Volver a Caja del día"
+              homePath={shopConfig.defaultPath}
+            />
+          }
+        />
       </Route>
-      <Route path="*" element={<Navigate replace to="/caja" />} />
     </Routes>
+  )
+}
+
+function withRouteLoading(page: ReactNode) {
+  return <Suspense fallback={<RouteLoadingScreen />}>{page}</Suspense>
+}
+
+function RouteLoadingScreen() {
+  return (
+    <div
+      aria-busy="true"
+      className="grid min-h-64 place-items-center rounded-3xl border border-stone-200 bg-white"
+    >
+      <div className="text-center">
+        <div className="mx-auto size-9 animate-spin rounded-full border-4 border-rose-100 border-t-[var(--color-brand)]" />
+        <p className="mt-4 font-semibold text-stone-700">Cargando vista…</p>
+      </div>
+    </div>
   )
 }
 

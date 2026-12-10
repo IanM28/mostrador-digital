@@ -3,14 +3,14 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
 import { AuthProvider } from './auth/auth-context'
-import { shopConfig } from './config/shopConfig'
+import { shopConfig, shopPageTitle } from './config/shopConfig'
 import './index.css'
 
 const rootElement = document.getElementById('root')
 
 if (!rootElement) throw new Error('No se encontró el elemento raíz de la aplicación.')
 
-document.title = shopConfig.name
+document.title = shopPageTitle
 document.documentElement.style.setProperty('--color-brand', shopConfig.colors.brand)
 document.documentElement.style.setProperty('--color-brand-strong', shopConfig.colors.brandStrong)
 document.documentElement.style.setProperty('--color-surface', shopConfig.colors.surface)
