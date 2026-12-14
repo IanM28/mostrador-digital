@@ -34,6 +34,12 @@ export function buildPeriodCsv({
 
   rows.push(
     [],
+    ['canal_venta', 'ventas_centavos'],
+    ...shopConfig.salesChannels.map((channel) => [
+      shopConfig.salesChannelSummaryLabels[channel],
+      summary.salesByChannel[channel],
+    ]),
+    [],
     ['categoria_egreso', 'egresos_centavos'],
     ...shopConfig.expenseCategories.map((category) => [
       shopConfig.expenseCategoryLabels[category],

@@ -6,6 +6,12 @@ export const shopConfig = {
   browser: {
     description: 'Gestión de caja y movimientos de Pollería El Pibe.',
   },
+  brand: {
+    logoPath: '/brand/polleria-el-pibe-logo.png',
+    logoAlt: 'Mascota de Pollería El Pibe',
+    watermarkPath: '/favicon.svg',
+    watermarkOpacity: 0.025,
+  },
   locale: 'es-AR',
   businessDateTimeZone: 'UTC',
   displayTimeZone: 'America/Argentina/Buenos_Aires',
@@ -13,6 +19,7 @@ export const shopConfig = {
   cashPaymentMethod: 'efectivo',
   defaultEntryKind: 'venta',
   defaultPaymentMethod: 'efectivo',
+  defaultSalesChannel: 'local',
   noteMaxLength: 280,
   movementDetailLimit: 1_000,
   roleLabels: {
@@ -26,7 +33,16 @@ export const shopConfig = {
   },
   expenseCategoryLabels: {
     mercaderia: 'Mercadería / Proveedores',
-    operativo: 'Gastos operativos',
+    insumos: 'Gastos de insumos',
+    sueldos: 'Sueldos',
+  },
+  salesChannelLabels: {
+    local: 'Mostrador / Local',
+    mayorista: 'Mayorista',
+  },
+  salesChannelSummaryLabels: {
+    local: 'Ventas local',
+    mayorista: 'Ventas mayorista',
   },
   entryKindLabels: {
     venta: 'Venta',
@@ -46,10 +62,13 @@ export const shopConfig = {
   entryKinds: ['venta', 'egreso'],
   calendarWeekdayLabels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
   paymentMethods: ['efectivo', 'mercado_pago', 'tarjeta'],
-  expenseCategories: ['mercaderia', 'operativo'],
+  expenseCategories: ['mercaderia', 'insumos', 'sueldos'],
+  salesChannels: ['local', 'mayorista'],
   colors: {
     brand: '#9f1239',
     brandStrong: '#881337',
+    accent: '#e5ad18',
+    accentSoft: '#fef3c7',
     surface: '#fff7ed',
     text: '#1c1917',
   },
@@ -68,6 +87,10 @@ export const shopConfig = {
       issuedAt: 'Emitido',
       generalSummary: 'Resumen general',
       totalSales: 'Total ventas',
+      localSales: 'Ventas local',
+      wholesaleSales: 'Ventas mayorista',
+      salesChannelBreakdown: 'Ventas por canal',
+      salesChannel: 'Canal',
       totalExpenses: 'Total egresos',
       netBalance: 'Balance neto',
       paymentBreakdown: 'Desglose por medio de pago',

@@ -46,6 +46,22 @@ export function CashDaySummary({
         />
       </div>
 
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        {shopConfig.salesChannels.map((channel) => (
+          <div
+            className="flex items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-[var(--color-accent-soft)] px-4 py-3"
+            key={channel}
+          >
+            <span className="text-sm font-bold text-amber-950">
+              {shopConfig.salesChannelSummaryLabels[channel]}
+            </span>
+            <span className="font-black tabular-nums text-amber-950">
+              {formatCents(summary.salesByChannel[channel])}
+            </span>
+          </div>
+        ))}
+      </div>
+
       <div className="mt-4 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6">
         <h3 className="font-bold">Por medio de pago</h3>
         <div className="mt-4 divide-y divide-stone-200">

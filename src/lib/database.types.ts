@@ -77,6 +77,7 @@ export interface Database {
           amount_cents: number
           payment_method: Database['public']['Enums']['payment_method']
           category: Database['public']['Enums']['expense_category'] | null
+          sales_channel: Database['public']['Enums']['sales_channel'] | null
           note: string | null
           occurred_at: string
           business_date: string
@@ -94,6 +95,7 @@ export interface Database {
           amount_cents: number
           payment_method: Database['public']['Enums']['payment_method']
           category?: Database['public']['Enums']['expense_category'] | null
+          sales_channel?: Database['public']['Enums']['sales_channel'] | null
           note?: string | null
           occurred_at?: string
           business_date?: string
@@ -111,6 +113,7 @@ export interface Database {
           amount_cents?: number
           payment_method?: Database['public']['Enums']['payment_method']
           category?: Database['public']['Enums']['expense_category'] | null
+          sales_channel?: Database['public']['Enums']['sales_channel'] | null
           note?: string | null
           occurred_at?: string
           business_date?: string
@@ -202,6 +205,7 @@ export interface Database {
           kind: Database['public']['Enums']['entry_kind']
           payment_method: Database['public']['Enums']['payment_method']
           category: Database['public']['Enums']['expense_category'] | null
+          sales_channel: Database['public']['Enums']['sales_channel'] | null
           tx_count: number
           total_cents: number
         }[]
@@ -227,7 +231,8 @@ export interface Database {
       member_role: 'dueno' | 'mostrador'
       payment_method: 'efectivo' | 'mercado_pago' | 'tarjeta'
       entry_kind: 'venta' | 'egreso'
-      expense_category: 'mercaderia' | 'operativo'
+      expense_category: 'mercaderia' | 'insumos' | 'sueldos'
+      sales_channel: 'local' | 'mayorista'
     }
     CompositeTypes: Record<string, never>
   }

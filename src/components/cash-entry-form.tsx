@@ -11,6 +11,7 @@ import type {
   EntryKind,
   ExpenseCategory,
   PaymentMethod,
+  SalesChannel,
 } from '../domain/cash-day-summary'
 import { formatCents, parsePesosToCents } from '../lib/money'
 
@@ -19,6 +20,7 @@ export interface CashEntryInput {
   amountCents: number
   paymentMethod: PaymentMethod
   category: ExpenseCategory | null
+  salesChannel: SalesChannel | null
   note: string | null
 }
 
@@ -37,6 +39,8 @@ export function CashEntryForm({
   const [amount, setAmount] = useState('')
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>(shopConfig.defaultPaymentMethod)
+  const [salesChannel, setSalesChannel] =
+    useState<SalesChannel>(shopConfig.defaultSalesChannel)
   const [category, setCategory] = useState<ExpenseCategory | null>(null)
   const [note, setNote] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -96,6 +100,7 @@ export function CashEntryForm({
       amountCents: parsedAmountCents,
       paymentMethod,
       category: kind === 'egreso' ? category : null,
+      salesChannel: kind === 'venta' ? salesChannel : null,
       note: kind === 'egreso' && trimmedNote ? trimmedNote : null,
     })
 
@@ -173,6 +178,29 @@ export function CashEntryForm({
             />
           </div>
         </label>
+
+        {kind === 'venta' ? (
+          <fieldset disabled={isClosed || isSubmitting}>
+            <legend className={labelClasses}>Canal de venta</legend>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {shopConfig.salesChannels.map((channel) => (
+                <label className={choiceLabelClasses} key={channel}>
+                  <input
+                    checked={salesChannel === channel}
+                    className="peer sr-only"
+                    name="sales-channel"
+                    onChange={() => setSalesChannel(channel)}
+                    type="radio"
+                    value={channel}
+                  />
+                  <span className={channelChoiceContentClasses}>
+                    {shopConfig.salesChannelLabels[channel]}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
 
         <fieldset disabled={isClosed || isSubmitting}>
           <legend className={labelClasses}>Medio de pago</legend>
@@ -414,3 +442,5 @@ const inputClasses =
 const choiceLabelClasses = 'group relative cursor-pointer'
 const choiceContentClasses =
   'flex min-h-12 items-center justify-center rounded-2xl border border-stone-300 bg-white px-3 py-3 text-center text-sm font-bold leading-5 text-stone-700 transition group-hover:border-stone-400 peer-checked:border-[var(--color-brand)] peer-checked:bg-rose-50 peer-checked:text-[var(--color-brand-strong)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brand)] peer-disabled:cursor-not-allowed peer-disabled:opacity-50'
+const channelChoiceContentClasses =
+  'flex min-h-12 items-center justify-center rounded-2xl border border-stone-300 bg-white px-3 py-3 text-center text-sm font-bold leading-5 text-stone-700 transition group-hover:border-[var(--color-accent)] peer-checked:border-[var(--color-accent)] peer-checked:bg-[var(--color-accent-soft)] peer-checked:text-amber-950 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-accent)] peer-disabled:cursor-not-allowed peer-disabled:opacity-50'

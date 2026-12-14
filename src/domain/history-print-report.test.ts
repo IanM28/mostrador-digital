@@ -125,5 +125,7 @@ function createEntry(overrides: Partial<CashEntry>): CashEntry {
     voided_at: null,
     void_reason: null,
     ...overrides,
+    sales_channel:
+      overrides.sales_channel ?? (overrides.kind === 'egreso' ? null : 'local'),
   }
 }

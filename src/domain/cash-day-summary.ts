@@ -3,6 +3,7 @@ import type { Database } from '../lib/database.types'
 export type EntryKind = Database['public']['Enums']['entry_kind']
 export type ExpenseCategory = Database['public']['Enums']['expense_category']
 export type PaymentMethod = Database['public']['Enums']['payment_method']
+export type SalesChannel = Database['public']['Enums']['sales_channel']
 
 export interface CashEntry {
   id: string
@@ -11,6 +12,7 @@ export interface CashEntry {
   amount_cents: number
   payment_method: PaymentMethod
   category: ExpenseCategory | null
+  sales_channel: SalesChannel | null
   note: string | null
   occurred_at: string
   voided_at: string | null
@@ -27,6 +29,7 @@ export interface CashSummary {
   totalSalesCents: number
   totalExpensesCents: number
   netBalanceCents: number
+  salesByChannel: Record<SalesChannel, number>
   byPaymentMethod: Record<PaymentMethod, AmountBreakdown>
   expensesByCategory: Record<ExpenseCategory, number>
 }
@@ -37,6 +40,7 @@ export interface PeriodSummaryRow {
   kind: EntryKind
   payment_method: PaymentMethod
   category: ExpenseCategory | null
+  sales_channel: SalesChannel | null
   total_cents: number
 }
 
@@ -51,6 +55,8 @@ export function calculateCashSummary(entries: CashEntry[]): CashSummary {
     if (entry.kind === 'venta') {
       summary.totalSalesCents += entry.amount_cents
       paymentSummary.salesCents += entry.amount_cents
+      if (entry.sales_channel)
+        summary.salesByChannel[entry.sales_channel] += entry.amount_cents
     }
 
     if (entry.kind === 'egreso') {
@@ -86,6 +92,8 @@ export function calculateCashSummaryFromRows(
     if (row.kind === 'venta') {
       summary.totalSalesCents += row.total_cents
       paymentSummary.salesCents += row.total_cents
+      if (row.sales_channel)
+        summary.salesByChannel[row.sales_channel] += row.total_cents
     }
 
     if (row.kind === 'egreso') {
@@ -130,6 +138,10 @@ function createEmptySummary(): CashSummary {
     totalSalesCents: 0,
     totalExpensesCents: 0,
     netBalanceCents: 0,
+    salesByChannel: {
+      local: 0,
+      mayorista: 0,
+    },
     byPaymentMethod: {
       efectivo: createEmptyBreakdown(),
       mercado_pago: createEmptyBreakdown(),
@@ -137,7 +149,8 @@ function createEmptySummary(): CashSummary {
     },
     expensesByCategory: {
       mercaderia: 0,
-      operativo: 0,
+      insumos: 0,
+      sueldos: 0,
     },
   }
 }

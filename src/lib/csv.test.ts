@@ -9,12 +9,14 @@ describe('buildPeriodCsv', () => {
         kind: 'venta',
         payment_method: 'efectivo',
         category: null,
+        sales_channel: 'local',
         total_cents: 8_000_000,
       },
       {
         kind: 'egreso',
         payment_method: 'efectivo',
-        category: 'operativo',
+        category: 'insumos',
+        sales_channel: null,
         total_cents: 200_000,
       },
     ])
@@ -33,6 +35,11 @@ describe('buildPeriodCsv', () => {
     expect(csv.startsWith('\uFEFFfecha;')).toBe(true)
     expect(csv).toContain('2026-12-09;8000000;200000')
     expect(csv).toContain('Efectivo;8000000;200000;7800000')
+    expect(csv).toContain('Ventas local;8000000')
+    expect(csv).toContain('Ventas mayorista;0')
+    expect(csv).toContain('Mercadería / Proveedores;0')
+    expect(csv).toContain('Gastos de insumos;200000')
+    expect(csv).toContain('Sueldos;0')
     expect(csv).toContain('resultado_caja;8000000;200000;7800000')
   })
 

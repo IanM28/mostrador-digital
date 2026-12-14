@@ -138,4 +138,4 @@ export async function closeDay({
 }
 
 const ENTRY_SELECT =
-  'id, business_date, kind, amount_cents, payment_method, category, note, occurred_at, voided_at, void_reason'
+  'id, business_date, kind, amount_cents, payment_method, category, sales_channel, note, occurred_at, voided_at, void_reason'

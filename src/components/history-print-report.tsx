@@ -20,9 +20,18 @@ export function HistoryPrintReport({ report }: HistoryPrintReportProps) {
   return (
     <article aria-label={copy.documentTitle} className="print-report">
       <header className="print-report__header">
-        <div>
-          <p className="print-report__brand">{shopConfig.name}</p>
-          <h1>{copy.documentTitle}</h1>
+        <div className="print-report__identity">
+          <img
+            alt={shopConfig.brand.logoAlt}
+            className="print-report__logo"
+            height="56"
+            src={shopConfig.brand.logoPath}
+            width="56"
+          />
+          <div>
+            <p className="print-report__brand">{shopConfig.name}</p>
+            <h1>{copy.documentTitle}</h1>
+          </div>
         </div>
         <dl className="print-report__metadata">
           <MetadataRow label={copy.selectedPeriod} value={periodLabel} />
@@ -53,6 +62,17 @@ export function HistoryPrintReport({ report }: HistoryPrintReportProps) {
             value={report.summary.netBalanceCents}
           />
         </dl>
+      </section>
+
+      <section>
+        <h2>{copy.salesChannelBreakdown}</h2>
+        <ReportTable
+          headers={[copy.salesChannel, copy.sales]}
+          rows={shopConfig.salesChannels.map((channel) => [
+            shopConfig.salesChannelSummaryLabels[channel],
+            formatCents(report.summary.salesByChannel[channel]),
+          ])}
+        />
       </section>
 
       <section>
@@ -189,6 +209,7 @@ function MovementDetail({ report }: HistoryPrintReportProps) {
           headers={[
             copy.date,
             copy.kind,
+            copy.salesChannel,
             copy.paymentMethod,
             copy.note,
             copy.amount,
@@ -196,6 +217,9 @@ function MovementDetail({ report }: HistoryPrintReportProps) {
           rows={report.entries.map((entry) => [
             formatMovementDateTime(entry.occurred_at, shouldShowDate),
             shopConfig.entryKindLabels[entry.kind],
+            entry.sales_channel
+              ? shopConfig.salesChannelLabels[entry.sales_channel]
+              : '—',
             shopConfig.paymentMethodLabels[entry.payment_method],
             entry.note ?? '—',
             `${entry.kind === 'egreso' ? '−' : ''}${formatCents(entry.amount_cents)}`,

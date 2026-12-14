@@ -75,6 +75,11 @@ export function CashMovementList({
                         <p className="font-black">
                           {shopConfig.entryKindLabels[entry.kind]}
                         </p>
+                        {entry.sales_channel ? (
+                          <span className="rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-bold text-amber-950">
+                            {shopConfig.salesChannelLabels[entry.sales_channel]}
+                          </span>
+                        ) : null}
                         <span className="text-sm text-stone-500">
                           {formatMovementDateTime(entry.occurred_at, showDate)}
                         </span>

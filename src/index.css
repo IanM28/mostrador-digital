@@ -35,6 +35,7 @@
   }
 
   #root > div > header,
+  #root > div > .app-watermark,
   #root > div > main > .screen-only {
     display: none !important;
   }
@@ -66,6 +67,19 @@
     color: var(--color-brand);
     font-size: 10pt;
     font-weight: 800;
+  }
+
+  .print-report__identity {
+    display: flex;
+    align-items: center;
+    gap: 4mm;
+  }
+
+  .print-report__logo {
+    width: 15mm;
+    height: 15mm;
+    border-radius: 2mm;
+    object-fit: cover;
   }
 
   .print-report h1 {

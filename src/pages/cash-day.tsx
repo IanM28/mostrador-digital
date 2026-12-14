@@ -114,6 +114,7 @@ export function CashDayPage() {
       amount_cents: input.amountCents,
       payment_method: input.paymentMethod,
       category: input.category,
+      sales_channel: input.salesChannel,
       note: input.note,
     })
 
@@ -312,7 +313,7 @@ async function fetchCashDay(
     supabase
       .from('entries')
       .select(
-        'id, business_date, kind, amount_cents, payment_method, category, note, occurred_at, voided_at, void_reason',
+        'id, business_date, kind, amount_cents, payment_method, category, sales_channel, note, occurred_at, voided_at, void_reason',
       )
       .eq('shop_id', shopId)
       .eq('business_date', businessDate)
