@@ -170,7 +170,7 @@ function StatusScreen({
     <main className="grid min-h-dvh place-items-center bg-[var(--color-surface)] px-4 py-8">
       <section className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-6 shadow-lg sm:p-8">
         <p className="text-sm font-bold uppercase tracking-[0.16em] text-[var(--color-brand)]">
-          {shopConfig.name}
+          {shopConfig.branding.name}
         </p>
         <h1 className="mt-3 text-2xl font-bold">{title}</h1>
         <p className="mt-3 leading-7 text-stone-600">{description}</p>

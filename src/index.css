@@ -7,9 +7,18 @@
     min-height: 100dvh;
     background: var(--color-surface);
     color: var(--color-text);
-    font-family:
-      Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-      sans-serif;
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-title);
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-text);
   }
 }
 
@@ -47,7 +56,7 @@
 
   .print-report {
     display: block;
-    color: #1c1917;
+    color: var(--color-text);
     font-family: inherit;
     font-size: 9.5pt;
     line-height: 1.4;
@@ -91,7 +100,7 @@
   .print-report h2 {
     margin: 7mm 0 3mm;
     padding-bottom: 1.5mm;
-    border-bottom: 1px solid #d6d3d1;
+    border-bottom: 1px solid var(--color-border);
     break-after: avoid-page;
     font-size: 12pt;
   }
@@ -113,7 +122,7 @@
   }
 
   .print-report__metadata dt {
-    color: #57534e;
+    color: var(--color-text-muted);
     font-weight: 700;
   }
 
@@ -131,13 +140,13 @@
 
   .print-report__summary div {
     padding: 4mm;
-    border: 1px solid #d6d3d1;
+    border: 1px solid var(--color-border);
     border-radius: 2mm;
     break-inside: avoid;
   }
 
   .print-report__summary dt {
-    color: #57534e;
+    color: var(--color-text-muted);
     font-size: 8.5pt;
     font-weight: 700;
   }
@@ -165,14 +174,14 @@
   .print-report th,
   .print-report td {
     padding: 2.2mm 2.5mm;
-    border: 1px solid #d6d3d1;
+    border: 1px solid var(--color-border);
     text-align: right;
     vertical-align: top;
   }
 
   .print-report th {
-    background: #f5f5f4;
-    color: #44403c;
+    background: var(--color-surface);
+    color: var(--color-text);
     font-size: 8.5pt;
     font-weight: 800;
   }
@@ -189,15 +198,15 @@
 
   .print-report__notice {
     margin-bottom: 2mm !important;
-    color: #57534e;
+    color: var(--color-text-muted);
     font-size: 8.5pt;
   }
 
   .print-report footer {
     margin-top: 8mm;
     padding-top: 3mm;
-    border-top: 1px solid #d6d3d1;
-    color: #57534e;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
     font-size: 8pt;
   }
 }

@@ -1,16 +1,54 @@
+export interface ShopBranding {
+  name: string
+  tagline?: string
+  logoUrl: string
+  logoBannerUrl?: string
+  watermarkUrl?: string
+  watermarkOpacity?: number
+  colors: {
+    primary: string
+    secondary: string
+    accent: string
+    bgWarm: string
+    textDark: string
+    textMuted: string
+    border: string
+  }
+  typography: {
+    titleFont: string
+    bodyFont: string
+  }
+}
+
+const branding: ShopBranding = {
+  name: 'Pollería El Pibe',
+  tagline: 'Desde 2025',
+  logoUrl: '/brand/polleria-el-pibe-logo.jpg',
+  watermarkUrl: '/brand/polleria-el-pibe-logo.jpg',
+  watermarkOpacity: 0.09,
+  colors: {
+    primary: '#8B182B',
+    secondary: '#F7C232',
+    accent: '#B71C1C',
+    bgWarm: '#FBF8F4',
+    textDark: '#1F1114',
+    textMuted: '#6F6265',
+    border: '#E5D8D5',
+  },
+  typography: {
+    titleFont: "Georgia, 'Times New Roman', serif",
+    bodyFont:
+      "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+  },
+}
+
 export const shopConfig = {
   shopId: 'c1e5b000-0000-4000-8000-000000000001',
-  name: 'Pollería El Pibe',
   productName: 'Mostrador digital',
+  branding,
   defaultPath: '/caja',
   browser: {
-    description: 'Gestión de caja y movimientos de Pollería El Pibe.',
-  },
-  brand: {
-    logoPath: '/brand/polleria-el-pibe-logo.png',
-    logoAlt: 'Mascota de Pollería El Pibe',
-    watermarkPath: '/favicon.svg',
-    watermarkOpacity: 0.025,
+    description: `Gestión de caja y movimientos de ${branding.name}.`,
   },
   locale: 'es-AR',
   businessDateTimeZone: 'UTC',
@@ -64,14 +102,6 @@ export const shopConfig = {
   paymentMethods: ['efectivo', 'mercado_pago', 'tarjeta'],
   expenseCategories: ['mercaderia', 'insumos', 'sueldos'],
   salesChannels: ['local', 'mayorista'],
-  colors: {
-    brand: '#9f1239',
-    brandStrong: '#881337',
-    accent: '#e5ad18',
-    accentSoft: '#fef3c7',
-    surface: '#fff7ed',
-    text: '#1c1917',
-  },
   copy: {
     expenseNotePlaceholder: 'Proveedor o qué se compró',
     cashDrawerLabel: 'Efectivo en cajón',
@@ -124,7 +154,7 @@ export const shopConfig = {
   },
 } as const
 
-export const shopPageTitle = `${shopConfig.productName} · ${shopConfig.name}`
+export const shopPageTitle = `${shopConfig.productName} · ${shopConfig.branding.name}`
 
 export type ShopRole = keyof typeof shopConfig.roleLabels
 

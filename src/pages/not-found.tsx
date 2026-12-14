@@ -51,7 +51,7 @@ export function NotFoundPage({
     <main className="grid min-h-dvh place-items-center bg-[var(--color-surface)] px-4 py-8 text-[var(--color-text)] sm:px-6">
       <div className="w-full">
         <p className="mb-4 text-center text-sm font-bold text-[var(--color-brand)]">
-          {shopConfig.name}
+          {shopConfig.branding.name}
         </p>
         <div className="flex justify-center">{content}</div>
       </div>

@@ -34,7 +34,7 @@ function shopIdentity(): Plugin {
           tag: 'meta',
           attrs: {
             name: 'theme-color',
-            content: shopConfig.colors.brand,
+            content: shopConfig.branding.colors.primary,
           },
           injectTo: 'head',
         },

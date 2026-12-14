@@ -11,12 +11,46 @@ const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('No se encontró el elemento raíz de la aplicación.')
 
 document.title = shopPageTitle
-document.documentElement.style.setProperty('--color-brand', shopConfig.colors.brand)
-document.documentElement.style.setProperty('--color-brand-strong', shopConfig.colors.brandStrong)
-document.documentElement.style.setProperty('--color-accent', shopConfig.colors.accent)
-document.documentElement.style.setProperty('--color-accent-soft', shopConfig.colors.accentSoft)
-document.documentElement.style.setProperty('--color-surface', shopConfig.colors.surface)
-document.documentElement.style.setProperty('--color-text', shopConfig.colors.text)
+document.documentElement.style.setProperty(
+  '--color-brand',
+  shopConfig.branding.colors.primary,
+)
+document.documentElement.style.setProperty(
+  '--color-brand-strong',
+  shopConfig.branding.colors.accent,
+)
+document.documentElement.style.setProperty(
+  '--color-accent',
+  shopConfig.branding.colors.secondary,
+)
+document.documentElement.style.setProperty(
+  '--color-accent-soft',
+  `color-mix(in srgb, ${shopConfig.branding.colors.secondary} 20%, white)`,
+)
+document.documentElement.style.setProperty(
+  '--color-surface',
+  shopConfig.branding.colors.bgWarm,
+)
+document.documentElement.style.setProperty(
+  '--color-text',
+  shopConfig.branding.colors.textDark,
+)
+document.documentElement.style.setProperty(
+  '--color-text-muted',
+  shopConfig.branding.colors.textMuted,
+)
+document.documentElement.style.setProperty(
+  '--color-border',
+  shopConfig.branding.colors.border,
+)
+document.documentElement.style.setProperty(
+  '--font-title',
+  shopConfig.branding.typography.titleFont,
+)
+document.documentElement.style.setProperty(
+  '--font-body',
+  shopConfig.branding.typography.bodyFont,
+)
 
 createRoot(rootElement).render(
   <StrictMode>

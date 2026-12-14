@@ -25,11 +25,22 @@ export function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-[var(--color-surface)] px-4 py-8 text-[var(--color-text)] sm:px-6">
       <section className="w-full max-w-md rounded-3xl border border-stone-200 bg-white p-6 shadow-xl shadow-stone-900/5 sm:p-8">
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-[var(--color-brand)]">
-            {shopConfig.productName}
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight">{shopConfig.name}</h1>
+        <div className="mb-8 text-center">
+          <img
+            alt={`Logo de ${shopConfig.branding.name}`}
+            className="mx-auto size-28 object-contain"
+            height="112"
+            src={shopConfig.branding.logoUrl}
+            width="112"
+          />
+          <h1 className="mt-4 text-3xl font-bold tracking-tight">
+            {shopConfig.branding.name}
+          </h1>
+          {shopConfig.branding.tagline ? (
+            <p className="mt-1 text-sm font-bold text-[var(--color-brand)]">
+              {shopConfig.branding.tagline}
+            </p>
+          ) : null}
           <p className="mt-2 text-sm leading-6 text-stone-600">
             Ingresá con la cuenta asignada al local.
           </p>

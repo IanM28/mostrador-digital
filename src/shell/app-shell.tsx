@@ -13,6 +13,7 @@ export function AppShell() {
   const navigationItems = shopConfig.navigationItems.filter(
     (item) => !item.ownerOnly || isOwnerRole(user.role),
   )
+  const { branding } = shopConfig
 
   async function handleSignOut() {
     setSignOutError(null)
@@ -32,30 +33,43 @@ export function AppShell() {
         aria-hidden="true"
         className="app-watermark pointer-events-none fixed inset-0 z-0 bg-center bg-no-repeat"
         style={{
-          backgroundImage: `url(${shopConfig.brand.watermarkPath})`,
+          backgroundImage: branding.watermarkUrl
+            ? `url(${branding.watermarkUrl})`
+            : undefined,
           backgroundSize: 'min(60vw, 36rem)',
-          opacity: shopConfig.brand.watermarkOpacity,
+          mixBlendMode: 'multiply',
+          opacity: branding.watermarkOpacity ?? 0.025,
         }}
       />
-      <header className="fixed inset-x-0 top-0 z-10 border-b border-stone-200 bg-white/95 shadow-sm backdrop-blur">
+      <header className="fixed inset-x-0 top-0 z-10 border-b border-[var(--color-border)] bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <img
-              alt={shopConfig.brand.logoAlt}
-              className="size-12 shrink-0 rounded-xl border border-amber-200 object-cover"
-              height="48"
-              src={shopConfig.brand.logoPath}
-              width="48"
+              alt={`Logo de ${branding.name}`}
+              className="size-14 shrink-0 object-contain"
+              height="56"
+              src={branding.logoBannerUrl ?? branding.logoUrl}
+              width="56"
             />
             <div className="min-w-0">
-              <p className="truncate text-lg font-bold tracking-tight">
-                {shopConfig.name}
-              </p>
+              <div className="flex min-w-0 items-baseline gap-2">
+                <p
+                  className="truncate text-lg font-bold tracking-tight"
+                  style={{ fontFamily: 'var(--font-title)' }}
+                >
+                  {branding.name}
+                </p>
+                {branding.tagline ? (
+                  <span className="hidden shrink-0 text-xs font-bold text-[var(--color-brand)] sm:inline">
+                    {branding.tagline}
+                  </span>
+                ) : null}
+              </div>
               <div className="mt-1 flex min-w-0 items-center gap-2">
                 <span className="truncate text-sm text-stone-600">
                   {user.fullName}
                 </span>
-                <span className="shrink-0 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-900">
+                <span className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-bold text-[var(--color-brand)]">
                   {shopConfig.roleLabels[user.role]}
                 </span>
               </div>

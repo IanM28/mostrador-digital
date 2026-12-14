@@ -22,14 +22,14 @@ export function HistoryPrintReport({ report }: HistoryPrintReportProps) {
       <header className="print-report__header">
         <div className="print-report__identity">
           <img
-            alt={shopConfig.brand.logoAlt}
+            alt={`Logo de ${shopConfig.branding.name}`}
             className="print-report__logo"
             height="56"
-            src={shopConfig.brand.logoPath}
+            src={shopConfig.branding.logoBannerUrl ?? shopConfig.branding.logoUrl}
             width="56"
           />
           <div>
-            <p className="print-report__brand">{shopConfig.name}</p>
+            <p className="print-report__brand">{shopConfig.branding.name}</p>
             <h1>{copy.documentTitle}</h1>
           </div>
         </div>
