@@ -1,26 +1,35 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { CashDaySummary } from '../components/cash-day-summary'
-import {
-  CashEntryForm,
-  type CashEntryInput,
-} from '../components/cash-entry-form'
+import { CashEntryForm } from '../components/cash-entry-form'
 import { CashMovementList } from '../components/cash-movement-list'
-import { shopConfig } from '../config/shopConfig'
+import { EntryEditor } from '../components/entry-editor'
+import { useOperationNotice } from '../components/offline-notice'
 import {
   calculateCashDaySummary,
   type CashEntry,
 } from '../domain/cash-day-summary'
+import type { PreparedEntryUpdate } from '../domain/entry-mutations'
 import { formatBusinessDate } from '../lib/date-format'
+import {
+  createEntry,
+  updateEntry,
+  voidEntry,
+  type EntryCreateInput,
+} from '../lib/entries'
 import { supabase } from '../lib/supabase'
 
 export function CashDayPage() {
   const { user } = useAuth()
+  const { clearOperationFailure, reportOperationFailure } =
+    useOperationNotice()
   const [entries, setEntries] = useState<CashEntry[]>([])
   const [closedAt, setClosedAt] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [editingEntry, setEditingEntry] = useState<CashEntry | null>(null)
+  const [isEditingEntry, setIsEditingEntry] = useState(false)
   const [voidingEntryId, setVoidingEntryId] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -85,9 +94,10 @@ export function CashDayPage() {
     setIsRefreshing(false)
   }
 
-  async function handleCreateEntry(input: CashEntryInput): Promise<boolean> {
+  async function handleCreateEntry(input: EntryCreateInput): Promise<boolean> {
     setErrorMessage(null)
     setSuccessMessage(null)
+    clearOperationFailure()
     setIsSubmitting(true)
 
     const closeResult = await fetchClosedAt(shopId, today)
@@ -96,6 +106,9 @@ export function CashDayPage() {
       console.error('No se pudo verificar el estado de la caja.', closeResult.error)
       setErrorMessage(
         'No pudimos verificar si la caja está abierta. Intentá nuevamente.',
+      )
+      reportOperationFailure(
+        'No pudimos verificar si la caja está abierta. Tus datos siguen en pantalla.',
       )
       setIsSubmitting(false)
       return false
@@ -108,20 +121,15 @@ export function CashDayPage() {
       return false
     }
 
-    const { error } = await supabase.from('entries').insert({
-      shop_id: shopId,
-      kind: input.kind,
-      amount_cents: input.amountCents,
-      payment_method: input.paymentMethod,
-      category: input.category,
-      sales_channel: input.salesChannel,
-      note: input.note,
-    })
-
-    if (error) {
+    try {
+      await createEntry({ shopId, input })
+    } catch (error) {
       console.error('No se pudo registrar el movimiento.', error)
       setErrorMessage(
         'No se guardó el movimiento. Revisá internet e intentá de nuevo.',
+      )
+      reportOperationFailure(
+        'No se guardó el movimiento. El monto y los datos ingresados siguen en pantalla.',
       )
       setIsSubmitting(false)
       return false
@@ -138,15 +146,20 @@ export function CashDayPage() {
       setEntries(result.entries)
       setClosedAt(result.closedAt)
       setSuccessMessage('Movimiento guardado correctamente.')
+      clearOperationFailure()
     }
 
     setIsSubmitting(false)
     return true
   }
 
-  async function handleVoidEntry(entryId: string) {
+  async function handleVoidEntry(
+    entryId: string,
+    reason: string | null,
+  ): Promise<boolean> {
     setErrorMessage(null)
     setSuccessMessage(null)
+    clearOperationFailure()
     setVoidingEntryId(entryId)
 
     const closeResult = await fetchClosedAt(shopId, today)
@@ -156,36 +169,32 @@ export function CashDayPage() {
       setErrorMessage(
         'No pudimos verificar si la caja está abierta. Intentá nuevamente.',
       )
+      reportOperationFailure(
+        'No pudimos verificar si la caja está abierta. El motivo sigue en pantalla.',
+      )
       setVoidingEntryId(null)
-      return
+      return false
     }
 
     if (closeResult.closedAt) {
       setClosedAt(closeResult.closedAt)
       setErrorMessage('Caja cerrada. No se pueden anular movimientos.')
       setVoidingEntryId(null)
-      return
+      return false
     }
 
-    const { error } = await supabase
-      .from('entries')
-      .update({
-        voided_at: new Date().toISOString(),
-        voided_by: userId,
-        void_reason: shopConfig.copy.cashDayVoidReason,
-      })
-      .eq('id', entryId)
-      .eq('shop_id', shopId)
-      .eq('business_date', today)
-      .is('voided_at', null)
-
-    if (error) {
+    try {
+      await voidEntry({ entryId, shopId, userId, reason })
+    } catch (error) {
       console.error('No se pudo anular el movimiento.', error)
       setErrorMessage(
         'No pudimos anular el movimiento. Revisá internet e intentá de nuevo.',
       )
+      reportOperationFailure(
+        'No pudimos anular el movimiento. El motivo sigue en pantalla.',
+      )
       setVoidingEntryId(null)
-      return
+      return false
     }
 
     const result = await fetchCashDay(shopId, today)
@@ -199,9 +208,80 @@ export function CashDayPage() {
       setEntries(result.entries)
       setClosedAt(result.closedAt)
       setSuccessMessage('Movimiento anulado correctamente.')
+      clearOperationFailure()
     }
 
     setVoidingEntryId(null)
+    return true
+  }
+
+  async function handleUpdateEntry(
+    input: PreparedEntryUpdate,
+  ): Promise<boolean> {
+    if (!editingEntry) return false
+
+    setErrorMessage(null)
+    setSuccessMessage(null)
+    clearOperationFailure()
+    setIsEditingEntry(true)
+
+    const closeResult = await fetchClosedAt(shopId, editingEntry.business_date)
+
+    if (closeResult.error) {
+      console.error('No se pudo verificar el estado de la caja.', closeResult.error)
+      setErrorMessage(
+        'No pudimos verificar si la caja está abierta. Intentá nuevamente.',
+      )
+      reportOperationFailure(
+        'No pudimos verificar si la caja está abierta. Los cambios siguen en pantalla.',
+      )
+      setIsEditingEntry(false)
+      return false
+    }
+
+    if (closeResult.closedAt) {
+      if (editingEntry.business_date === today)
+        setClosedAt(closeResult.closedAt)
+      setErrorMessage('Caja cerrada. No se puede editar el movimiento.')
+      setIsEditingEntry(false)
+      return false
+    }
+
+    try {
+      await updateEntry({
+        entryId: editingEntry.id,
+        shopId,
+        input,
+      })
+    } catch (error) {
+      console.error('No se pudo editar el movimiento.', error)
+      setErrorMessage(
+        'No pudimos guardar los cambios. Revisá internet e intentá de nuevo.',
+      )
+      reportOperationFailure(
+        'No pudimos guardar los cambios. Todos los datos siguen en el editor.',
+      )
+      setIsEditingEntry(false)
+      return false
+    }
+
+    const result = await fetchCashDay(shopId, today)
+
+    if (result.error) {
+      console.error('El movimiento se editó, pero no se pudo actualizar la lista.', result.error)
+      setErrorMessage(
+        'El movimiento se editó, pero no pudimos actualizar la lista. Tocá Actualizar.',
+      )
+    } else {
+      setEntries(result.entries)
+      setClosedAt(result.closedAt)
+      setSuccessMessage('Movimiento editado correctamente.')
+      clearOperationFailure()
+    }
+
+    setEditingEntry(null)
+    setIsEditingEntry(false)
+    return true
   }
 
   return (
@@ -275,11 +355,23 @@ export function CashDayPage() {
           </div>
 
           <CashMovementList
+            editingEntryId={isEditingEntry ? editingEntry?.id : null}
             entries={entries}
             isClosed={Boolean(closedAt)}
+            onEdit={setEditingEntry}
             onVoid={handleVoidEntry}
             voidingEntryId={voidingEntryId}
           />
+
+          {editingEntry ? (
+            <EntryEditor
+              entry={editingEntry}
+              isSaving={isEditingEntry}
+              maxDate={today}
+              onCancel={() => setEditingEntry(null)}
+              onSave={handleUpdateEntry}
+            />
+          ) : null}
         </>
       )}
     </div>

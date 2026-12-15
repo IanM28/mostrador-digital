@@ -64,7 +64,9 @@ export function ClosesPage() {
         setCountedCash(
           nextClose?.counted_cash_cents === null ||
             nextClose?.counted_cash_cents === undefined
-            ? ''
+            ? nextReport.entries.length === 0
+              ? '0'
+              : ''
             : centsToInputValue(nextClose.counted_cash_cents),
         )
       } catch (error) {

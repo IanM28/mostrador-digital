@@ -110,6 +110,19 @@ describe('calculateDailyClose', () => {
       }),
     ).toBe(-10_000)
   })
+
+  it('permite cerrar un día sin movimientos en cero', () => {
+    expect(
+      calculateDailyClose({
+        openingCashCents: 0,
+        countedCashCents: 0,
+        summary: calculateCashSummaryFromRows([]),
+      }),
+    ).toEqual({
+      expectedCashCents: 0,
+      differenceCents: 0,
+    })
+  })
 })
 
 describe('getDailyCloseStatus', () => {

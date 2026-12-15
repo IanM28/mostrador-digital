@@ -7,27 +7,14 @@ import {
   calculateChange,
   type ChangeCalculation,
 } from '../domain/change-calculator'
-import type {
-  EntryKind,
-  ExpenseCategory,
-  PaymentMethod,
-  SalesChannel,
-} from '../domain/cash-day-summary'
+import type { EntryKind, ExpenseCategory, PaymentMethod, SalesChannel } from '../domain/cash-day-summary'
+import type { EntryCreateInput } from '../lib/entries'
 import { formatCents, parsePesosToCents } from '../lib/money'
-
-export interface CashEntryInput {
-  kind: EntryKind
-  amountCents: number
-  paymentMethod: PaymentMethod
-  category: ExpenseCategory | null
-  salesChannel: SalesChannel | null
-  note: string | null
-}
 
 interface CashEntryFormProps {
   isClosed: boolean
   isSubmitting: boolean
-  onSubmit: (input: CashEntryInput) => Promise<boolean>
+  onSubmit: (input: EntryCreateInput) => Promise<boolean>
 }
 
 export function CashEntryForm({

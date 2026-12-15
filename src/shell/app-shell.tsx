@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/auth-context'
+import { OperationNoticeProvider } from '../components/offline-notice'
 import { isOwnerRole, shopConfig } from '../config/shopConfig'
 
 export function AppShell() {
@@ -28,7 +29,8 @@ export function AppShell() {
   }
 
   return (
-    <div className="relative isolate min-h-dvh bg-[var(--color-surface)] text-[var(--color-text)]">
+    <OperationNoticeProvider>
+      <div className="relative isolate min-h-dvh bg-[var(--color-surface)] text-[var(--color-text)]">
       <div
         aria-hidden="true"
         className="app-watermark pointer-events-none fixed inset-0 z-0 bg-center bg-no-repeat"
@@ -122,6 +124,7 @@ export function AppShell() {
       <main className="relative z-[1] mx-auto max-w-6xl px-4 pb-8 pt-40 sm:px-6">
         <Outlet />
       </main>
-    </div>
+      </div>
+    </OperationNoticeProvider>
   )
 }

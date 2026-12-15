@@ -50,9 +50,14 @@ export const shopConfig = {
   browser: {
     description: `Gestión de caja y movimientos de ${branding.name}.`,
   },
+  pwa: {
+    name: 'El Pibe',
+    backgroundColor: branding.colors.bgWarm,
+  },
   locale: 'es-AR',
   businessDateTimeZone: 'UTC',
   displayTimeZone: 'America/Argentina/Buenos_Aires',
+  entryEditHour: 12,
   ownerRole: 'dueno',
   cashPaymentMethod: 'efectivo',
   defaultEntryKind: 'venta',
@@ -108,7 +113,11 @@ export const shopConfig = {
     cashDrawerDescription: 'Neto de ventas y egresos en efectivo',
     voidedExcludedFromSummary:
       'Los anulados permanecen visibles y no integran el resumen.',
-    cashDayVoidReason: 'Anulado desde Caja del día',
+    cashDayEmptyTitle: 'Todavía no hay movimientos.',
+    cashDayEmptyDescription:
+      'La primera venta se carga en Registrar movimiento.',
+    operationFailed:
+      'No se pudo completar la operación. Revisá internet y volvé a intentar.',
     historyReport: {
       buttonLabel: 'Descargar PDF',
       documentTitle: 'Informe de caja',
