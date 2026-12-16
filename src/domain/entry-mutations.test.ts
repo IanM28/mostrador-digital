@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   businessDateAtConfiguredHour,
+  prepareCloseAdjustment,
   prepareEntryUpdate,
   prepareVoidReason,
 } from './entry-mutations'
@@ -69,5 +70,84 @@ describe('businessDateAtConfiguredHour', () => {
     expect(
       businessDateAtConfiguredHour({ businessDate: '2026-07-15' }),
     ).toBe('2026-07-15T15:00:00.000Z')
+  })
+})
+
+describe('prepareCloseAdjustment', () => {
+  const entryInput = {
+    kind: 'venta' as const,
+    amountCents: 1_250_000,
+    paymentMethod: 'efectivo' as const,
+    category: null,
+    salesChannel: 'mayorista' as const,
+    note: '  Pedido mayorista  ',
+  }
+
+  it('prepara una carga trazable para un día abierto', () => {
+    expect(
+      prepareCloseAdjustment({
+        input: entryInput,
+        businessDate: '2026-12-10',
+        justification: '  Me olvidé de cargar la venta  ',
+        isClosed: false,
+        hasPermission: true,
+      }),
+    ).toEqual({
+      value: {
+        ...entryInput,
+        note: 'Pedido mayorista',
+        source: 'close_adjustment',
+        sourceReason: 'Me olvidé de cargar la venta',
+        occurredAt: '2026-12-10T15:00:00.000Z',
+      },
+      error: null,
+    })
+  })
+
+  it('exige una justificación no vacía', () => {
+    const result = prepareCloseAdjustment({
+      input: entryInput,
+      businessDate: '2026-12-10',
+      justification: '   ',
+      isClosed: false,
+      hasPermission: true,
+    })
+
+    expect(result.value).toBeNull()
+    expect(result.error).toContain('justificación')
+  })
+
+  it('rechaza cargas en un día cerrado o sin permiso', () => {
+    expect(
+      prepareCloseAdjustment({
+        input: entryInput,
+        businessDate: '2026-12-10',
+        justification: 'Venta omitida',
+        isClosed: true,
+        hasPermission: true,
+      }).error,
+    ).toContain('cerrada')
+
+    expect(
+      prepareCloseAdjustment({
+        input: entryInput,
+        businessDate: '2026-12-10',
+        justification: 'Venta omitida',
+        isClosed: false,
+        hasPermission: false,
+      }).error,
+    ).toContain('permiso')
+  })
+
+  it('respeta el límite centralizado de la justificación', () => {
+    expect(
+      prepareCloseAdjustment({
+        input: entryInput,
+        businessDate: '2026-12-10',
+        justification: 'a'.repeat(281),
+        isClosed: false,
+        hasPermission: true,
+      }).error,
+    ).toContain('280')
   })
 })

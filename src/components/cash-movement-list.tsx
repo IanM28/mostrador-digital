@@ -77,6 +77,11 @@ export function CashMovementList({
                             {shopConfig.salesChannelLabels[entry.sales_channel]}
                           </span>
                         ) : null}
+                        {entry.source === 'close_adjustment' ? (
+                          <span className="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-black text-[var(--color-brand-strong)]">
+                            {shopConfig.entrySourceLabels.close_adjustment}
+                          </span>
+                        ) : null}
                         <span className="text-sm text-stone-500">
                           {formatMovementDateTime(entry.occurred_at, showDate)}
                         </span>
@@ -119,6 +124,14 @@ export function CashMovementList({
                       }`}
                     >
                       {entry.note}
+                    </p>
+                  ) : null}
+
+                  {entry.source === 'close_adjustment' &&
+                  entry.source_reason ? (
+                    <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm leading-6 text-[var(--color-brand-strong)]">
+                      <span className="font-black">Justificación:</span>{' '}
+                      {entry.source_reason}
                     </p>
                   ) : null}
 

@@ -1,5 +1,6 @@
 import type {
   EntryKind,
+  EntrySource,
   ExpenseCategory,
   PaymentMethod,
   SalesChannel,
@@ -14,6 +15,9 @@ export interface EntryCreateInput {
   category: ExpenseCategory | null
   salesChannel: SalesChannel | null
   note: string | null
+  source?: EntrySource
+  sourceReason?: string | null
+  occurredAt?: string
 }
 
 export async function createEntry({
@@ -31,6 +35,11 @@ export async function createEntry({
     category: input.category,
     sales_channel: input.salesChannel,
     note: input.note,
+    ...(input.source ? { source: input.source } : {}),
+    ...(input.sourceReason !== undefined
+      ? { source_reason: input.sourceReason }
+      : {}),
+    ...(input.occurredAt ? { occurred_at: input.occurredAt } : {}),
   })
 
   if (error) throw error

@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/auth-context'
 import { CashDaySummary } from '../components/cash-day-summary'
+import { CashEntryForm } from '../components/cash-entry-form'
 import { CashMovementList } from '../components/cash-movement-list'
 import { DateNavigation } from '../components/date-navigation'
+import { useOperationNotice } from '../components/offline-notice'
 import { isOwnerRole, shopConfig } from '../config/shopConfig'
 import {
   calculateDifference,
   calculateExpectedCash,
 } from '../domain/daily-close'
+import { prepareCloseAdjustment } from '../domain/entry-mutations'
 import { formatBusinessDate } from '../lib/date-format'
+import { createEntry, type EntryCreateInput } from '../lib/entries'
 import { formatCents, parsePesosToCents } from '../lib/money'
 import {
   closeDay,
@@ -20,6 +24,8 @@ import {
 
 export function ClosesPage() {
   const { user } = useAuth()
+  const { clearOperationFailure, reportOperationFailure } =
+    useOperationNotice()
   const [businessDate, setBusinessDate] = useState(user?.today ?? '')
   const [report, setReport] = useState<PeriodReport | null>(null)
   const [dailyClose, setDailyClose] = useState<DailyClose | null>(null)
@@ -27,6 +33,8 @@ export function ClosesPage() {
   const [countedCash, setCountedCash] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isClosing, setIsClosing] = useState(false)
+  const [isCreatingEntry, setIsCreatingEntry] = useState(false)
+  const [isEntryPanelOpen, setIsEntryPanelOpen] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
@@ -116,9 +124,99 @@ export function ClosesPage() {
 
   if (!user || !isOwnerRole(user.role)) return null
 
-  const { shopId, today } = user
+  const { role, shopId, today } = user
   const isClosed = Boolean(dailyClose?.closed_at)
   const formattedDate = formatBusinessDate(businessDate)
+
+  function handleBusinessDateChange(nextDate: string) {
+    setIsEntryPanelOpen(false)
+    setBusinessDate(nextDate)
+  }
+
+  async function handleCreateCloseEntry(
+    input: EntryCreateInput,
+    context: { justification: string | null },
+  ): Promise<boolean> {
+    setErrorMessage(null)
+    setSuccessMessage(null)
+    clearOperationFailure()
+    setIsCreatingEntry(true)
+
+    let latestClose: DailyClose | null
+
+    try {
+      latestClose = await loadDailyClose({ shopId, businessDate })
+    } catch (error) {
+      console.error('No se pudo verificar el estado del cierre.', error)
+      setErrorMessage(
+        'No pudimos verificar si la caja está abierta. Intentá nuevamente.',
+      )
+      reportOperationFailure(
+        'No pudimos verificar el día. El movimiento y la justificación siguen en pantalla.',
+      )
+      setIsCreatingEntry(false)
+      return false
+    }
+
+    if (latestClose?.closed_at) {
+      setDailyClose(latestClose)
+      setErrorMessage(
+        'La caja está cerrada. No se pueden agregar movimientos.',
+      )
+      setIsCreatingEntry(false)
+      return false
+    }
+
+    const prepared = prepareCloseAdjustment({
+      input,
+      businessDate,
+      justification: context.justification ?? '',
+      isClosed: false,
+      hasPermission: isOwnerRole(role),
+    })
+
+    if (!prepared.value) {
+      setErrorMessage(prepared.error)
+      setIsCreatingEntry(false)
+      return false
+    }
+
+    try {
+      await createEntry({ shopId, input: prepared.value })
+    } catch (error) {
+      console.error('No se pudo cargar el movimiento desde Cierres.', error)
+      setErrorMessage(
+        'No pudimos guardar el movimiento. Revisá internet e intentá de nuevo.',
+      )
+      reportOperationFailure(
+        'No pudimos guardar el movimiento. El monto, los campos y la justificación siguen en pantalla.',
+      )
+      setIsCreatingEntry(false)
+      return false
+    }
+
+    try {
+      const updatedReport = await loadPeriodReport({
+        shopId,
+        from: businessDate,
+        to: businessDate,
+      })
+
+      setReport(updatedReport)
+      setSuccessMessage(
+        'Movimiento cargado desde Cierres. Podés agregar otro.',
+      )
+      clearOperationFailure()
+    } catch (error) {
+      console.error('El movimiento se guardó, pero no se pudo actualizar Cierres.', error)
+      setErrorMessage(
+        'El movimiento se guardó, pero no pudimos actualizar el resumen. Tocá Reintentar.',
+      )
+    }
+
+    setIsCreatingEntry(false)
+    return true
+  }
 
   async function handleCloseDay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -184,7 +282,7 @@ export function ClosesPage() {
         <DateNavigation
           date={businessDate}
           label="Fecha a revisar"
-          onDateChange={setBusinessDate}
+          onDateChange={handleBusinessDateChange}
           period="hoy"
           today={today}
         />
@@ -229,15 +327,44 @@ export function ClosesPage() {
                 : 'border-amber-300 bg-amber-50'
             }`}
           >
-            <h2 className="text-xl font-black" id="close-status-title">
-              {isClosed ? 'Caja cerrada' : 'Caja abierta'}
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-stone-700">
-              {isClosed
-                ? `El ${formattedDate} ya tiene un cierre guardado.`
-                : `El ${formattedDate} todavía admite movimientos.`}
-            </p>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-black" id="close-status-title">
+                  {isClosed ? 'Caja cerrada' : 'Caja abierta'}
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-stone-700">
+                  {isClosed
+                    ? `El ${formattedDate} ya tiene un cierre guardado.`
+                    : `El ${formattedDate} todavía admite movimientos.`}
+                </p>
+              </div>
+              {!isClosed ? (
+                <button
+                  aria-expanded={isEntryPanelOpen}
+                  className="min-h-12 shrink-0 rounded-xl bg-[var(--color-brand)] px-5 font-black text-white transition hover:bg-[var(--color-brand-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand)]"
+                  onClick={() =>
+                    setIsEntryPanelOpen((isCurrentOpen) => !isCurrentOpen)
+                  }
+                  type="button"
+                >
+                  {isEntryPanelOpen ? 'Ocultar carga' : 'Agregar movimiento'}
+                </button>
+              ) : null}
+            </div>
           </section>
+
+          {!isClosed && isEntryPanelOpen ? (
+            <CashEntryForm
+              businessDate={businessDate}
+              description={shopConfig.copy.closeAdjustmentDescription}
+              isClosed={false}
+              isSubmitting={isCreatingEntry}
+              key={businessDate}
+              onSubmit={handleCreateCloseEntry}
+              requiresJustification
+              title={shopConfig.copy.closeAdjustmentTitle}
+            />
+          ) : null}
 
           <div className="grid items-start gap-6 md:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.1fr)] lg:grid-cols-[minmax(19rem,0.8fr)_minmax(0,1.35fr)]">
             <ClosePanel

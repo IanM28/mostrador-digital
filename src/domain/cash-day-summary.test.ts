@@ -100,6 +100,22 @@ describe('calculateCashDaySummary', () => {
     expect(summary.expensesByCategory.mercaderia).toBe(0)
   })
 
+  it('suma una carga desde Cierres como cualquier movimiento activo', () => {
+    const summary = calculateCashDaySummary([
+      createEntry({
+        id: 'close-adjustment',
+        kind: 'venta',
+        amount_cents: 250_000,
+        payment_method: 'efectivo',
+        source: 'close_adjustment',
+        source_reason: 'Venta omitida',
+      }),
+    ])
+
+    expect(summary.totalSalesCents).toBe(250_000)
+    expect(summary.byPaymentMethod.efectivo.netCents).toBe(250_000)
+  })
+
   it('calcula un período desde las filas agregadas por la base', () => {
     const summary = calculateCashSummaryFromRows([
       {
@@ -173,6 +189,8 @@ function createEntry(
     business_date: '2026-12-08',
     category: null,
     note: null,
+    source: 'cash_day',
+    source_reason: null,
     occurred_at: '2026-12-08T12:00:00Z',
     voided_at: null,
     void_reason: null,

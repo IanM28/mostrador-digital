@@ -1,8 +1,10 @@
 import { shopConfig } from '../config/shopConfig'
 import type {
   EntryKind,
+  EntrySource,
   ExpenseCategory,
   PaymentMethod,
+  SalesChannel,
 } from './cash-day-summary'
 import { parsePesosToCents } from '../lib/money'
 
@@ -21,6 +23,21 @@ export interface PreparedEntryUpdate {
   category: ExpenseCategory | null
   note: string | null
   businessDate: string
+  occurredAt: string
+}
+
+export interface CloseAdjustmentEntryInput {
+  kind: EntryKind
+  amountCents: number
+  paymentMethod: PaymentMethod
+  category: ExpenseCategory | null
+  salesChannel: SalesChannel | null
+  note: string | null
+}
+
+export interface PreparedCloseAdjustment extends CloseAdjustmentEntryInput {
+  source: Extract<EntrySource, 'close_adjustment'>
+  sourceReason: string
   occurredAt: string
 }
 
@@ -81,6 +98,68 @@ export function prepareVoidReason({
 
   return {
     value: trimmedReason || null,
+    error: null,
+  }
+}
+
+export function prepareCloseAdjustment({
+  input,
+  businessDate,
+  justification,
+  isClosed,
+  hasPermission,
+}: {
+  input: CloseAdjustmentEntryInput
+  businessDate: string
+  justification: string
+  isClosed: boolean
+  hasPermission: boolean
+}): PreparationResult<PreparedCloseAdjustment> {
+  if (!hasPermission)
+    return failure('No tenés permiso para cargar movimientos desde Cierres.')
+
+  if (isClosed)
+    return failure('La caja está cerrada. No se pueden agregar movimientos.')
+
+  if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0)
+    return failure('Ingresá un monto mayor a cero.')
+
+  if (input.kind === 'egreso' && !input.category)
+    return failure('Elegí una categoría para el egreso.')
+
+  if (input.kind === 'venta' && !input.salesChannel)
+    return failure('Elegí un canal para la venta.')
+
+  if (!isBusinessDate(businessDate))
+    return failure('La fecha revisada no es válida.')
+
+  const trimmedJustification = justification.trim()
+
+  if (!trimmedJustification)
+    return failure('Escribí una justificación para guardar el movimiento.')
+
+  if (trimmedJustification.length > shopConfig.noteMaxLength)
+    return failure(
+      `La justificación no puede superar los ${shopConfig.noteMaxLength} caracteres.`,
+    )
+
+  const trimmedNote = input.note?.trim() || null
+
+  if (trimmedNote && trimmedNote.length > shopConfig.noteMaxLength)
+    return failure(
+      `La nota no puede superar los ${shopConfig.noteMaxLength} caracteres.`,
+    )
+
+  return {
+    value: {
+      ...input,
+      category: input.kind === 'egreso' ? input.category : null,
+      salesChannel: input.kind === 'venta' ? input.salesChannel : null,
+      note: trimmedNote,
+      source: 'close_adjustment',
+      sourceReason: trimmedJustification,
+      occurredAt: businessDateAtConfiguredHour({ businessDate }),
+    },
     error: null,
   }
 }

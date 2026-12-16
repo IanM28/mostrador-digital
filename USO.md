@@ -35,10 +35,13 @@ intentar.
 Solo el dueño puede hacerlo.
 
 1. Entrá en **Cierres** y elegí la fecha.
-2. Revisá el fondo y el efectivo esperado.
-3. Ingresá el efectivo contado. Si el día está en cero, dejá fondo y contado en
+2. Si el día sigue abierto y falta un movimiento, tocá **Agregar movimiento**.
+   Completá los datos y una justificación obligatoria. Quedará marcado como
+   **Cargado desde Cierre** y se sumará normalmente al resumen.
+3. Revisá el fondo y el efectivo esperado.
+4. Ingresá el efectivo contado. Si el día está en cero, dejá fondo y contado en
    `0`.
-4. Tocá **Cerrar caja** y confirmá.
+5. Tocá **Cerrar caja** y confirmá.
 
 Después del cierre no se pueden cargar, editar ni anular movimientos de ese día.
 

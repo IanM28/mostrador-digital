@@ -4,6 +4,7 @@ export type EntryKind = Database['public']['Enums']['entry_kind']
 export type ExpenseCategory = Database['public']['Enums']['expense_category']
 export type PaymentMethod = Database['public']['Enums']['payment_method']
 export type SalesChannel = Database['public']['Enums']['sales_channel']
+export type EntrySource = Database['public']['Enums']['entry_source']
 
 export interface CashEntry {
   id: string
@@ -14,6 +15,8 @@ export interface CashEntry {
   category: ExpenseCategory | null
   sales_channel: SalesChannel | null
   note: string | null
+  source: EntrySource
+  source_reason: string | null
   occurred_at: string
   voided_at: string | null
   void_reason: string | null

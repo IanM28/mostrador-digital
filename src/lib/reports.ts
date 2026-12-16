@@ -6,6 +6,7 @@ import {
 import { shopConfig } from '../config/shopConfig'
 import type { DailyTotal } from '../domain/period-navigation'
 import type { Database } from './database.types'
+import { ENTRY_SELECT } from './entry-select'
 import { supabase } from './supabase'
 
 export type DailyClose = Database['public']['Tables']['daily_closes']['Row']
@@ -136,6 +137,3 @@ export async function closeDay({
 
   return data
 }
-
-const ENTRY_SELECT =
-  'id, business_date, kind, amount_cents, payment_method, category, sales_channel, note, occurred_at, voided_at, void_reason'

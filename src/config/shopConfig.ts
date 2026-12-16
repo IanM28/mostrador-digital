@@ -61,6 +61,7 @@ export const shopConfig = {
   ownerRole: 'dueno',
   cashPaymentMethod: 'efectivo',
   defaultEntryKind: 'venta',
+  defaultEntrySource: 'cash_day',
   defaultPaymentMethod: 'efectivo',
   defaultSalesChannel: 'local',
   noteMaxLength: 280,
@@ -91,6 +92,10 @@ export const shopConfig = {
     venta: 'Venta',
     egreso: 'Egreso',
   },
+  entrySourceLabels: {
+    cash_day: 'Carga habitual',
+    close_adjustment: 'Cargado desde Cierre',
+  },
   historyPeriods: [
     { value: 'hoy', label: 'Día' },
     { value: 'semana', label: 'Semana' },
@@ -118,6 +123,12 @@ export const shopConfig = {
       'La primera venta se carga en Registrar movimiento.',
     operationFailed:
       'No se pudo completar la operación. Revisá internet y volvé a intentar.',
+    closeAdjustmentTitle: 'Agregar movimiento pendiente',
+    closeAdjustmentDescription:
+      'Se guardará en la fecha revisada y quedará identificado como carga desde Cierre.',
+    closeAdjustmentReasonLabel: 'Justificación obligatoria',
+    closeAdjustmentReasonPlaceholder:
+      'Ejemplo: Me olvidé de cargar venta mayorista',
     historyReport: {
       buttonLabel: 'Descargar PDF',
       documentTitle: 'Informe de caja',

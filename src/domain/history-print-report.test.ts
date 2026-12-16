@@ -121,6 +121,8 @@ function createEntry(overrides: Partial<CashEntry>): CashEntry {
     payment_method: 'efectivo',
     category: null,
     note: null,
+    source: 'cash_day',
+    source_reason: null,
     occurred_at: '2026-12-09T12:00:00Z',
     voided_at: null,
     void_reason: null,

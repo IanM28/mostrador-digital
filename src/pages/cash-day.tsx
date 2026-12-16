@@ -11,6 +11,7 @@ import {
 } from '../domain/cash-day-summary'
 import type { PreparedEntryUpdate } from '../domain/entry-mutations'
 import { formatBusinessDate } from '../lib/date-format'
+import { ENTRY_SELECT } from '../lib/entry-select'
 import {
   createEntry,
   updateEntry,
@@ -404,9 +405,7 @@ async function fetchCashDay(
   const [entriesResult, closeResult] = await Promise.all([
     supabase
       .from('entries')
-      .select(
-        'id, business_date, kind, amount_cents, payment_method, category, sales_channel, note, occurred_at, voided_at, void_reason',
-      )
+      .select(ENTRY_SELECT)
       .eq('shop_id', shopId)
       .eq('business_date', businessDate)
       .order('occurred_at', { ascending: false }),

@@ -79,6 +79,8 @@ export interface Database {
           category: Database['public']['Enums']['expense_category'] | null
           sales_channel: Database['public']['Enums']['sales_channel'] | null
           note: string | null
+          source: Database['public']['Enums']['entry_source']
+          source_reason: string | null
           occurred_at: string
           business_date: string
           created_by: string
@@ -97,6 +99,8 @@ export interface Database {
           category?: Database['public']['Enums']['expense_category'] | null
           sales_channel?: Database['public']['Enums']['sales_channel'] | null
           note?: string | null
+          source?: Database['public']['Enums']['entry_source']
+          source_reason?: string | null
           occurred_at?: string
           business_date?: string
           created_by?: string
@@ -115,6 +119,8 @@ export interface Database {
           category?: Database['public']['Enums']['expense_category'] | null
           sales_channel?: Database['public']['Enums']['sales_channel'] | null
           note?: string | null
+          source?: Database['public']['Enums']['entry_source']
+          source_reason?: string | null
           occurred_at?: string
           business_date?: string
           created_by?: string
@@ -233,6 +239,7 @@ export interface Database {
       entry_kind: 'venta' | 'egreso'
       expense_category: 'mercaderia' | 'insumos' | 'sueldos'
       sales_channel: 'local' | 'mayorista'
+      entry_source: 'cash_day' | 'close_adjustment'
     }
     CompositeTypes: Record<string, never>
   }

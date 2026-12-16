@@ -8,18 +8,30 @@ import {
   type ChangeCalculation,
 } from '../domain/change-calculator'
 import type { EntryKind, ExpenseCategory, PaymentMethod, SalesChannel } from '../domain/cash-day-summary'
+import { formatBusinessDate } from '../lib/date-format'
 import type { EntryCreateInput } from '../lib/entries'
 import { formatCents, parsePesosToCents } from '../lib/money'
 
 interface CashEntryFormProps {
+  businessDate?: string
+  description?: string
   isClosed: boolean
   isSubmitting: boolean
-  onSubmit: (input: EntryCreateInput) => Promise<boolean>
+  requiresJustification?: boolean
+  title?: string
+  onSubmit: (
+    input: EntryCreateInput,
+    context: { justification: string | null },
+  ) => Promise<boolean>
 }
 
 export function CashEntryForm({
+  businessDate,
+  description = 'Cargá el monto y guardalo en pocos pasos.',
   isClosed,
   isSubmitting,
+  requiresJustification = false,
+  title = 'Registrar movimiento',
   onSubmit,
 }: CashEntryFormProps) {
   const [kind, setKind] = useState<EntryKind>(shopConfig.defaultEntryKind)
@@ -30,6 +42,7 @@ export function CashEntryForm({
     useState<SalesChannel>(shopConfig.defaultSalesChannel)
   const [category, setCategory] = useState<ExpenseCategory | null>(null)
   const [note, setNote] = useState('')
+  const [justification, setJustification] = useState('')
   const [validationError, setValidationError] = useState<string | null>(null)
   const [isChangeCalculatorOpen, setIsChangeCalculatorOpen] = useState(false)
   const [paidAmount, setPaidAmount] = useState('')
@@ -74,6 +87,7 @@ export function CashEntryForm({
     }
 
     const trimmedNote = note.trim()
+    const trimmedJustification = justification.trim()
 
     if (trimmedNote.length > shopConfig.noteMaxLength) {
       setValidationError(
@@ -82,19 +96,40 @@ export function CashEntryForm({
       return
     }
 
-    const wasSaved = await onSubmit({
-      kind,
-      amountCents: parsedAmountCents,
-      paymentMethod,
-      category: kind === 'egreso' ? category : null,
-      salesChannel: kind === 'venta' ? salesChannel : null,
-      note: kind === 'egreso' && trimmedNote ? trimmedNote : null,
-    })
+    if (requiresJustification && !trimmedJustification) {
+      setValidationError('Escribí una justificación para guardar el movimiento.')
+      return
+    }
+
+    if (trimmedJustification.length > shopConfig.noteMaxLength) {
+      setValidationError(
+        `La justificación no puede superar los ${shopConfig.noteMaxLength} caracteres.`,
+      )
+      return
+    }
+
+    const wasSaved = await onSubmit(
+      {
+        kind,
+        amountCents: parsedAmountCents,
+        paymentMethod,
+        category: kind === 'egreso' ? category : null,
+        salesChannel: kind === 'venta' ? salesChannel : null,
+        note:
+          (kind === 'egreso' || requiresJustification) && trimmedNote
+            ? trimmedNote
+            : null,
+      },
+      {
+        justification: trimmedJustification || null,
+      },
+    )
 
     if (!wasSaved) return
 
     setAmount('')
     setNote('')
+    setJustification('')
     setPaidAmount('')
     setIsChangeCalculatorOpen(false)
   }
@@ -107,11 +142,9 @@ export function CashEntryForm({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight" id="new-entry-title">
-            Registrar movimiento
+            {title}
           </h2>
-          <p className="mt-1 text-sm text-stone-600">
-            Cargá el monto y guardalo en pocos pasos.
-          </p>
+          <p className="mt-1 text-sm text-stone-600">{description}</p>
         </div>
         <output
           aria-label="Monto ingresado"
@@ -122,6 +155,17 @@ export function CashEntryForm({
       </div>
 
       <form className="mt-6 space-y-6" onSubmit={handleSubmit}>
+        {businessDate ? (
+          <div className="rounded-2xl bg-stone-100 px-4 py-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-stone-500">
+              Fecha del movimiento
+            </p>
+            <p className="mt-1 font-black capitalize text-stone-900">
+              {formatBusinessDate(businessDate, { dateStyle: 'full' })}
+            </p>
+          </div>
+        ) : null}
+
         <fieldset disabled={isClosed || isSubmitting}>
           <legend className={labelClasses}>Tipo</legend>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -222,46 +266,68 @@ export function CashEntryForm({
         ) : null}
 
         {kind === 'egreso' ? (
-          <>
-            <fieldset disabled={isClosed || isSubmitting}>
-              <legend className={labelClasses}>Categoría</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {shopConfig.expenseCategories.map((expenseCategory) => (
-                  <label className={choiceLabelClasses} key={expenseCategory}>
-                    <input
-                      checked={category === expenseCategory}
-                      className="peer sr-only"
-                      name="expense-category"
-                      onChange={() => {
-                        setCategory(expenseCategory)
-                        setValidationError(null)
-                      }}
-                      type="radio"
-                      value={expenseCategory}
-                    />
-                    <span className={choiceContentClasses}>
-                      {shopConfig.expenseCategoryLabels[expenseCategory]}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+          <fieldset disabled={isClosed || isSubmitting}>
+            <legend className={labelClasses}>Categoría</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {shopConfig.expenseCategories.map((expenseCategory) => (
+                <label className={choiceLabelClasses} key={expenseCategory}>
+                  <input
+                    checked={category === expenseCategory}
+                    className="peer sr-only"
+                    name="expense-category"
+                    onChange={() => {
+                      setCategory(expenseCategory)
+                      setValidationError(null)
+                    }}
+                    type="radio"
+                    value={expenseCategory}
+                  />
+                  <span className={choiceContentClasses}>
+                    {shopConfig.expenseCategoryLabels[expenseCategory]}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
 
-            <label className="block">
-              <span className={labelClasses}>Nota o detalle (opcional)</span>
-              <textarea
-                className={`${inputClasses} mt-2 min-h-24 resize-y`}
-                disabled={isClosed || isSubmitting}
-                maxLength={shopConfig.noteMaxLength}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder={shopConfig.copy.expenseNotePlaceholder}
-                value={note}
-              />
-              <span className="mt-1 block text-right text-xs text-stone-500">
-                {note.length}/{shopConfig.noteMaxLength}
-              </span>
-            </label>
-          </>
+        {kind === 'egreso' || requiresJustification ? (
+          <label className="block">
+            <span className={labelClasses}>Nota o detalle (opcional)</span>
+            <textarea
+              className={`${inputClasses} mt-2 min-h-24 resize-y`}
+              disabled={isClosed || isSubmitting}
+              maxLength={shopConfig.noteMaxLength}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder={shopConfig.copy.expenseNotePlaceholder}
+              value={note}
+            />
+            <span className="mt-1 block text-right text-xs text-stone-500">
+              {note.length}/{shopConfig.noteMaxLength}
+            </span>
+          </label>
+        ) : null}
+
+        {requiresJustification ? (
+          <label className="block">
+            <span className={labelClasses}>
+              {shopConfig.copy.closeAdjustmentReasonLabel}
+            </span>
+            <textarea
+              className={`${inputClasses} mt-2 min-h-24 resize-y`}
+              disabled={isClosed || isSubmitting}
+              maxLength={shopConfig.noteMaxLength}
+              onChange={(event) => {
+                setJustification(event.target.value)
+                setValidationError(null)
+              }}
+              placeholder={shopConfig.copy.closeAdjustmentReasonPlaceholder}
+              value={justification}
+            />
+            <span className="mt-1 block text-right text-xs text-stone-500">
+              {justification.length}/{shopConfig.noteMaxLength}
+            </span>
+          </label>
         ) : null}
 
         {validationError ? (
